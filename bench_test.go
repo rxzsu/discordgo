@@ -12,6 +12,25 @@ import (
 	"github.com/coder/websocket"
 )
 
+func BenchmarkMultipartPNG(b *testing.B) {
+	content := make([]byte, 256<<10)
+	payload := &MessageSend{Content: "Gift card"}
+	for _, count := range []int{1, 3} {
+		b.Run(strconv.Itoa(count), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				files := make([]*File, count)
+				for i := range files {
+					files[i] = &File{Name: "gift-" + strconv.Itoa(i) + ".png", ContentType: "image/png", Reader: bytes.NewReader(content)}
+				}
+				if _, _, err := MultipartBodyWithJSON(payload, files); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkBucketIDFromURL(b *testing.B) {
 	url := "https://discord.com/api/v9/channels/12345/messages?limit=50&after=999"
 	b.ReportAllocs()

@@ -309,7 +309,9 @@ func TestShardManagerResumesThenIdentifiesWithinBudget(t *testing.T) {
 			}
 			time.Sleep(30 * time.Millisecond)
 			_ = wsjson.Write(ctx, c, map[string]any{"op": 11, "d": nil})
-			_ = wsjson.Write(ctx, c, map[string]any{"op": 7, "d": nil})
+			// Simulate losing the transport without a Gateway reconnect opcode.
+			_ = c.CloseNow()
+			return
 		case 2:
 			_ = wsjson.Write(ctx, c, map[string]any{"op": 0, "t": "REPLAYED_EVENT", "s": 2, "d": map[string]any{}})
 			_ = wsjson.Write(ctx, c, map[string]any{"op": 0, "t": "RESUMED", "s": 3, "d": map[string]any{}})
@@ -429,7 +431,7 @@ func TestInvalidGatewaySessionPreservesOnlyResumableState(t *testing.T) {
 	}{
 		{"resumable", "true", false, true},
 		{"non-resumable", "false", false, false},
-		{"malformed", `"false"`, true, true},
+		{"malformed", `"false"`, true, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			s, err := New("Bot test")

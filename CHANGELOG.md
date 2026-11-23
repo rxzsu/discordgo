@@ -4,6 +4,17 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
+## v1.10.0
+
+- Added `WithRateLimitRetries` to configure automatic retries after HTTP 429.
+  Requests default to 10 rate-limit retries and close each response before retrying.
+- Added `RESTRequestMetrics.RateLimitWait` to measure time spent waiting for
+  retries after HTTP 429, including canceled waits.
+- Reduced allocations when building multipart requests with multiple known-size attachments.
+- Preserved Gateway resume eligibility after transport and heartbeat failures,
+  and recovered with a fresh session after malformed Invalid Session events.
+- Return an error for nil interaction responses.
+
 ## v1.9.0
 
 ### Added

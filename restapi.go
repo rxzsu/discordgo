@@ -108,6 +108,7 @@ type RequestConfig struct {
 	Request                *http.Request
 	ShouldRetryOnRateLimit bool
 	MaxRestRetries         int
+	MaxRateLimitRetries    int
 	Client                 *http.Client
 
 	// cancel is run by RequestWithLockedBucket once the request has
@@ -128,6 +129,9 @@ type RESTRequestMetrics struct {
 	Retries  int
 	// RateLimits counts HTTP 429 responses, including ones not retried.
 	RateLimits int
+	// RateLimitWait is time spent acquiring permission for retries after 429,
+	// including waits interrupted by the request context.
+	RateLimitWait time.Duration
 	// Duration includes request construction, bucket waits and all attempts.
 	Duration time.Duration
 	// Error is the final request error; a successful retry leaves it nil.
@@ -139,6 +143,7 @@ func newRequestConfig(s *Session, req *http.Request) *RequestConfig {
 	return &RequestConfig{
 		ShouldRetryOnRateLimit: s.ShouldRetryOnRateLimit,
 		MaxRestRetries:         s.MaxRestRetries,
+		MaxRateLimitRetries:    10,
 		Client:                 s.Client,
 		Request:                req,
 	}
@@ -168,6 +173,14 @@ func WithRetryOnRatelimit(retry bool) RequestOption {
 func WithRestRetries(max int) RequestOption {
 	return func(cfg *RequestConfig) {
 		cfg.MaxRestRetries = max
+	}
+}
+
+// WithRateLimitRetries sets the number of automatic retries after HTTP 429.
+// The default is 10. Zero disables retries for this request.
+func WithRateLimitRetries(max int) RequestOption {
+	return func(cfg *RequestConfig) {
+		cfg.MaxRateLimitRetries = max
 	}
 }
 
@@ -346,14 +359,14 @@ func (s *Session) requestWithBucket(method, urlStr, contentType string, b []byte
 			return nil, err
 		}
 	}
-	return s.requestWithConfig(cfg, bucket, sequence, false)
+	return s.requestWithConfig(cfg, bucket, sequence, 0, false)
 }
 
 // requestWithConfig reuses one configuration and deadline across all attempts.
 // The bucket must be locked on entry; every return path releases it.
 // retry marks attempts made after a consumed first attempt: every retry runs
 // against a fresh deep copy of the original request so its body is restored.
-func (s *Session) requestWithConfig(cfg *RequestConfig, bucket *Bucket, sequence int, retry bool) (response []byte, err error) {
+func (s *Session) requestWithConfig(cfg *RequestConfig, bucket *Bucket, sequence, rateLimitRetries int, retry bool) (response []byte, err error) {
 	req := cfg.Request
 	if retry {
 		req = cfg.Request.Clone(cfg.Request.Context())
@@ -385,12 +398,18 @@ func (s *Session) requestWithConfig(cfg *RequestConfig, bucket *Bucket, sequence
 		_ = bucket.Release(nil)
 		return
 	}
-	defer func() {
+	closed := false
+	closeResponse := func() {
+		if closed {
+			return
+		}
+		closed = true
 		err2 := resp.Body.Close()
 		if s.Debug && err2 != nil {
 			log.Println("error closing resp body")
 		}
-	}()
+	}
+	defer closeResponse()
 
 	var limited *TooManyRequests
 	if resp.StatusCode == http.StatusTooManyRequests {
@@ -447,26 +466,36 @@ func (s *Session) requestWithConfig(cfg *RequestConfig, bucket *Bucket, sequence
 				return
 			}
 
+			closeResponse()
 			s.log(LogInformational, "%s Failed (%s), Retrying...", req.URL.String(), resp.Status)
 			if _, err = s.Ratelimiter.LockBucketObjectContext(req.Context(), bucket); err != nil {
 				return nil, err
 			}
-			response, err = s.requestWithConfig(cfg, bucket, sequence+1, true)
+			response, err = s.requestWithConfig(cfg, bucket, sequence+1, rateLimitRetries, true)
 		} else {
 			err = fmt.Errorf("Exceeded Max retries HTTP %s, %s", resp.Status, response)
 		}
 	case http.StatusTooManyRequests:
 		rl := limited
 
-		if cfg.ShouldRetryOnRateLimit {
+		if cfg.ShouldRetryOnRateLimit && rateLimitRetries < cfg.MaxRateLimitRetries {
+			closeResponse()
 			s.log(LogInformational, "Rate Limiting %s, retry in %v", req.URL.String(), rl.RetryAfter)
 			s.handleEvent(rateLimitEventType, &RateLimit{TooManyRequests: rl, URL: req.URL.String()})
 
 			// The shared bucket/global state now supplies the retry delay.
-			if _, err = s.Ratelimiter.LockBucketObjectContext(req.Context(), bucket); err != nil {
+			var started time.Time
+			if cfg.metrics != nil {
+				started = time.Now()
+			}
+			_, err = s.Ratelimiter.LockBucketObjectContext(req.Context(), bucket)
+			if cfg.metrics != nil {
+				cfg.metrics.RateLimitWait += time.Since(started)
+			}
+			if err != nil {
 				return nil, err
 			}
-			response, err = s.requestWithConfig(cfg, bucket, sequence, true)
+			response, err = s.requestWithConfig(cfg, bucket, sequence, rateLimitRetries+1, true)
 		} else {
 			err = &RateLimitError{&RateLimit{TooManyRequests: rl, URL: req.URL.String()}}
 		}
@@ -3484,6 +3513,9 @@ func (s *Session) ApplicationCommandPermissionsBatchEdit(appID, guildID string, 
 // interaction : Interaction instance.
 // resp        : Response message data.
 func (s *Session) InteractionRespond(interaction *Interaction, resp *InteractionResponse, options ...RequestOption) error {
+	if interaction == nil || resp == nil {
+		return fmt.Errorf("interaction and response are required")
+	}
 	endpoint := EndpointInteractionResponse(interaction.ID, interaction.Token)
 
 	if resp.Data != nil && len(resp.Data.Files) > 0 {

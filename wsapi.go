@@ -406,7 +406,7 @@ func (s *Session) listen(wsConn *websocket.Conn, listening <-chan interface{}) {
 				s.log(LogWarning, "error reading from gateway %s websocket, %s", gateway, err)
 				// There has been an error reading, close the websocket so that
 				// OnDisconnect event is emitted.
-				err := s.Close()
+				err := s.CloseWithCode(int(websocket.StatusServiceRestart))
 				if err != nil {
 					s.log(LogWarning, "error closing session connection, %s", err)
 				}
@@ -508,7 +508,7 @@ func (s *Session) heartbeat(wsConn *websocket.Conn, listening <-chan interface{}
 			} else {
 				s.log(LogError, "haven't gotten a heartbeat ACK in %v, triggering a reconnection", time.Now().UTC().Sub(last))
 			}
-			_ = s.Close()
+			_ = s.CloseWithCode(int(websocket.StatusServiceRestart))
 			s.reconnect()
 			return
 		}
@@ -1223,11 +1223,10 @@ func (s *Session) onGatewayEvent(messageType int, message []byte, handshaking bo
 		_ = s.CloseWithCode(int(websocket.StatusServiceRestart))
 		if err != nil {
 			s.log(LogError, "error unmarshalling invalid session event, %s", err)
-			return e, err
 		}
 
 		s.reconnect()
-		return e, nil
+		return e, err
 	}
 
 	if e.Operation == 10 {
@@ -1303,6 +1302,7 @@ func (s *Session) onGatewayEvent(messageType int, message []byte, handshaking bo
 func (s *Session) invalidateGatewaySessionLocked(data json.RawMessage) error {
 	var resumable bool
 	if err := json.Unmarshal(data, &resumable); err != nil {
+		s.resetGatewaySessionLocked()
 		return err
 	}
 	if !resumable {

@@ -1,17 +1,52 @@
 package discordgo
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
+
+type trackedRESTBody struct {
+	io.Reader
+	closed *int
+}
+
+func (b trackedRESTBody) Close() error {
+	(*b.closed)++
+	return nil
+}
+
+func TestRateLimitRetryBudgetClosesResponses(t *testing.T) {
+	s, _ := New("")
+	attempts, closed := 0, 0
+	s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		attempts++
+		if closed != attempts-1 {
+			t.Errorf("attempt %d started with %d previous responses closed", attempts, closed)
+		}
+		return &http.Response{
+			StatusCode: http.StatusTooManyRequests,
+			Header:     make(http.Header),
+			Body:       trackedRESTBody{Reader: strings.NewReader(`{"retry_after":0}`), closed: &closed},
+		}, nil
+	})}
+	_, err := s.Request("GET", "https://example.com", nil, WithRateLimitRetries(2))
+	var limit *RateLimitError
+	if !errors.As(err, &limit) || attempts != 3 || closed != 3 {
+		t.Fatalf("want 3 closed attempts and a rate limit error, got %d attempts, %d closed, %v", attempts, closed, err)
+	}
+}
 
 // Guards the REST fast path: the first attempt must run on the original
 // request, and every retry (5xx and 429 alike) must resend the full body.
 func Test429RetryPreservesBody(t *testing.T) {
 	s, _ := New("")
+	var observed RESTRequestMetrics
+	s.RequestObserver = func(m RESTRequestMetrics) { observed = m }
 	var attempts atomic.Int32
 	s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		n := attempts.Add(1)
@@ -28,8 +63,9 @@ func Test429RetryPreservesBody(t *testing.T) {
 		contentLength := int64(0)
 		if status == http.StatusTooManyRequests {
 			// A real Discord 429 carries a JSON body; the library decodes it.
-			body = io.NopCloser(strings.NewReader(`{"retry_after":0}`))
-			contentLength = int64(len(`{"retry_after":0}`))
+			const payload = `{"retry_after":0.1}`
+			body = io.NopCloser(strings.NewReader(payload))
+			contentLength = int64(len(payload))
 		}
 		return &http.Response{
 			StatusCode:    status,
@@ -46,6 +82,9 @@ func Test429RetryPreservesBody(t *testing.T) {
 	}
 	if got := attempts.Load(); got != 2 {
 		t.Fatalf("attempts = %d, want 2 (one 429 + one successful retry)", got)
+	}
+	if observed.RateLimitWait < 20*time.Millisecond || observed.RateLimitWait > observed.Duration {
+		t.Fatalf("invalid retry wait in %+v", observed)
 	}
 }
 

@@ -34,6 +34,34 @@ func MultipartBodyWithJSON(data interface{}, files []*File) (requestContentType 
 		return
 	}
 
+	// Multiple known-size attachments can otherwise make the buffer grow repeatedly.
+	if len(files) > 1 {
+		const maxReserve = 8 << 20
+		size := len(payload) + 256
+		for _, file := range files {
+			if file == nil {
+				continue
+			}
+			length := 0
+			switch reader := file.Reader.(type) {
+			case *bytes.Reader:
+				if reader != nil {
+					length = reader.Len()
+				}
+			case *bytes.Buffer:
+				if reader != nil {
+					length = reader.Len()
+				}
+			}
+			if length <= maxReserve-size-512 {
+				size += length + 512
+			}
+		}
+		if size >= 16<<10 && size <= maxReserve {
+			body.Grow(size)
+		}
+	}
+
 	var p io.Writer
 
 	h := make(textproto.MIMEHeader)
