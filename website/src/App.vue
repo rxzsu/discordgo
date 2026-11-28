@@ -49,7 +49,7 @@ async function copyInstall() {
             rxzsu/discordgo
           </span>
           <span class="hidden rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[11px] text-[#6E6E73] dark:bg-white/[0.1] dark:text-[#98989D] sm:inline-block">
-            v1.10.0
+            v1.10.1
           </span>
         </div>
 

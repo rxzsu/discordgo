@@ -4,6 +4,20 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
+## v1.10.1
+
+- Optimized `State.MessageAdd` to shift bounded message slices in place instead
+  of advancing the slice header, preventing backing-array pointer retention and
+  periodic 2× reallocations.
+- Cleared vacated trailing slice slots in `State.messageRemoveByID` so removed
+  messages can be garbage-collected immediately.
+- Replaced `time.Sleep` polling loops in `VoiceConnection.open` and the `4014`
+  reconnect path with signal channels (`sessionCh`, `reconnectedCh`), and added
+  error handling for OP4 `aes.NewCipher` / `cipher.NewGCM` initialization.
+- Added head-to-head benchmark comparisons (`README.md`, `docs/benchmarks.mdx`,
+  `docs/img/benchmarks.svg`) and the documentation website in `website/`
+  (`https://websiteds.vercel.app`).
+
 ## v1.10.0
 
 - Added `WithRateLimitRetries` to configure automatic retries after HTTP 429.
