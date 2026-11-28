@@ -170,6 +170,26 @@ Head-to-head benchmarks on the same machine (`AMD Ryzen 5 5600X`, `windows/amd64
 
 > Plus fork-only optimizations: `BucketIDFromURL` runs in **4.39 ns / 0 allocs** (vs `26.45 ns / 1 alloc` for `strings.SplitN`), and `DispatchWorkers` bounds goroutines during event storms.
 
+```mermaid
+xychart-beta
+    title "Latency (ns/op, lower is better) — Fork vs Upstream"
+    x-axis ["OnEventCompressed", "RequestPathWithBody", "OnEventDispatch", "RequestPathNoOpts"]
+    y-axis "Nanoseconds (ns/op)" 0 --> 14000
+    bar [2954, 3820, 2475, 1543]
+    bar [12973, 9654, 4334, 1949]
+```
+
+```mermaid
+xychart-beta
+    title "Memory Allocated (B/op, lower is better) — Fork vs Upstream"
+    x-axis ["OnEventCompressed", "RequestPathWithBody", "OnEventDispatch", "RequestPathNoOpts"]
+    y-axis "Bytes (B/op)" 0 --> 45000
+    bar [1378, 11752, 1377, 2280]
+    bar [42850, 21304, 2203, 2488]
+```
+
+*Chart series: 1st bar = `rxzsu/discordgo` (fork), 2nd bar = `bwmarrin/discordgo` (upstream).*
+
 ### Observing REST requests
 
 Set `RequestObserver` before making requests to collect metrics without

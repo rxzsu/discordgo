@@ -19,6 +19,26 @@ All benchmarks were run head-to-head on the same machine (`AMD Ryzen 5 5600X`, `
 | `StateMessageAdd` (message state cache) | **154.4 ns** · 484 B · 2 allocs | 181.9 ns · 460 B · 3 allocs | **1.18× faster**, **−1 alloc** |
 | `GetBucketSerial` (single-thread rate limiter) | 41.46 ns · 0 B · 0 allocs | **11.30 ns** · 0 B · 0 allocs | Upstream 3.67× faster uncontended (fork hashes into 16 shards) |
 
+```mermaid
+xychart-beta
+    title "Latency (ns/op, lower is better) — Fork vs Upstream"
+    x-axis ["OnEventCompressed", "RequestPathWithBody", "OnEventDispatch", "RequestPathNoOpts"]
+    y-axis "Nanoseconds (ns/op)" 0 --> 14000
+    bar [2954, 3820, 2475, 1543]
+    bar [12973, 9654, 4334, 1949]
+```
+
+```mermaid
+xychart-beta
+    title "Memory Allocated (B/op, lower is better) — Fork vs Upstream"
+    x-axis ["OnEventCompressed", "RequestPathWithBody", "OnEventDispatch", "RequestPathNoOpts"]
+    y-axis "Bytes (B/op)" 0 --> 45000
+    bar [1378, 11752, 1377, 2280]
+    bar [42850, 21304, 2203, 2488]
+```
+
+*Chart series: 1st bar = `rxzsu/discordgo` (fork), 2nd bar = `bwmarrin/discordgo` (upstream).*
+
 ## Where the gains come from
 
 - **Compressed gateway events (`OnEventCompressed`)**: reuses decompression buffers instead of allocating ~42 KiB per zlib frame.
