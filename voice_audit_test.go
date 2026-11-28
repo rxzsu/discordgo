@@ -386,3 +386,34 @@ func TestVoiceDisconnectGuildIDRace(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestVoiceStateUpdateSignalsSessionCh(t *testing.T) {
+	s, _ := New("")
+	s.State.User = &User{ID: "bot1"}
+	s.VoiceConnections = map[string]*VoiceConnection{}
+	ch := make(chan struct{})
+	v := &VoiceConnection{session: s, GuildID: "g1", sessionCh: ch}
+	s.VoiceConnections["g1"] = v
+
+	s.onVoiceStateUpdate(&VoiceStateUpdate{
+		VoiceState: &VoiceState{
+			GuildID:   "g1",
+			UserID:    "bot1",
+			ChannelID: "c1",
+			SessionID: "sid-123",
+		},
+	})
+
+	select {
+	case <-ch:
+	default:
+		t.Fatal("expected sessionCh to be closed immediately on VoiceStateUpdate")
+	}
+	v.RLock()
+	got := v.sessionID
+	n := v.sessionCh
+	v.RUnlock()
+	if got != "sid-123" || n != nil {
+		t.Fatalf("sessionID=%q sessionCh=%v, want sid-123 and nil", got, n)
+	}
+}

@@ -1446,6 +1446,10 @@ func (s *Session) onVoiceStateUpdate(st *VoiceStateUpdate) {
 	voice.UserID = st.UserID
 	voice.sessionID = st.SessionID
 	voice.ChannelID = st.ChannelID
+	if st.SessionID != "" && voice.sessionCh != nil {
+		close(voice.sessionCh)
+		voice.sessionCh = nil
+	}
 	voice.Unlock()
 }
 

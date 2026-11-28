@@ -689,3 +689,50 @@ func TestOnEventFastPathEquivalence(t *testing.T) {
 		t.Fatalf("unexpected GuildID: %q", mc.GuildID)
 	}
 }
+
+func TestStateMessageAddEvictionAndRemoveClearsTail(t *testing.T) {
+	st := NewState()
+	st.MaxMessageCount = 3
+	ch := &Channel{ID: "c1"}
+	st.channelMap["c1"] = ch
+
+	for i := 0; i < 10; i++ {
+		if err := st.MessageAdd(&Message{ID: strconv.Itoa(i), ChannelID: "c1"}); err != nil {
+			t.Fatalf("MessageAdd(%d): %v", i, err)
+		}
+	}
+	if len(ch.Messages) != 3 {
+		t.Fatalf("len(ch.Messages) = %d, want 3", len(ch.Messages))
+	}
+	if cap(ch.Messages) > 4 {
+		t.Fatalf("cap(ch.Messages) = %d, backing array grew unboundedly", cap(ch.Messages))
+	}
+	for i, want := range []string{"7", "8", "9"} {
+		if ch.Messages[i].ID != want {
+			t.Fatalf("ch.Messages[%d].ID = %q, want %q", i, ch.Messages[i].ID, want)
+		}
+	}
+
+	// Shrinking MaxMessageCount should evict excess and clear trailing slots.
+	st.MaxMessageCount = 2
+	if err := st.MessageAdd(&Message{ID: "10", ChannelID: "c1"}); err != nil {
+		t.Fatalf("MessageAdd(10): %v", err)
+	}
+	if len(ch.Messages) != 2 || ch.Messages[0].ID != "9" || ch.Messages[1].ID != "10" {
+		t.Fatalf("unexpected messages after shrink: %+v", ch.Messages)
+	}
+	if tail := ch.Messages[:cap(ch.Messages)]; tail[2] != nil {
+		t.Fatalf("evicted slot not cleared: %v", tail[2])
+	}
+
+	// MessageRemove should also clear the vacated trailing slot.
+	if err := st.MessageRemove(&Message{ID: "9", ChannelID: "c1"}); err != nil {
+		t.Fatalf("MessageRemove(9): %v", err)
+	}
+	if len(ch.Messages) != 1 || ch.Messages[0].ID != "10" {
+		t.Fatalf("unexpected messages after remove: %+v", ch.Messages)
+	}
+	if tail := ch.Messages[:cap(ch.Messages)]; tail[1] != nil {
+		t.Fatalf("removed slot not cleared: %v", tail[1])
+	}
+}

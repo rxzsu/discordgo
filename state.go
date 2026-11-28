@@ -921,16 +921,33 @@ func (s *State) MessageAdd(message *Message) error {
 		return nil
 	}
 
-	c.Messages = append(c.Messages, message)
-	idx[message.ID] = message
+	if s.MaxMessageCount > 0 && len(c.Messages) >= s.MaxMessageCount {
+		if len(c.Messages) == s.MaxMessageCount {
+			// Shift in-place when at capacity: avoids reslicing the slice header
+			// forward (which leaks evicted *Message pointers in the backing array
+			// and forces periodic 2x reallocations).
+			delete(idx, c.Messages[0].ID)
+			copy(c.Messages, c.Messages[1:])
+			c.Messages[len(c.Messages)-1] = message
+			idx[message.ID] = message
+			return nil
+		}
 
-	if s.MaxMessageCount > 0 && len(c.Messages) > s.MaxMessageCount {
-		// Drop the evicted messages from the index before reslicing.
-		for _, evicted := range c.Messages[:len(c.Messages)-s.MaxMessageCount] {
+		// MaxMessageCount was lowered after messages were already buffered.
+		c.Messages = append(c.Messages, message)
+		idx[message.ID] = message
+		excess := len(c.Messages) - s.MaxMessageCount
+		for _, evicted := range c.Messages[:excess] {
 			delete(idx, evicted.ID)
 		}
-		c.Messages = c.Messages[len(c.Messages)-s.MaxMessageCount:]
+		copy(c.Messages, c.Messages[excess:])
+		clear(c.Messages[s.MaxMessageCount:])
+		c.Messages = c.Messages[:s.MaxMessageCount]
+		return nil
 	}
+
+	c.Messages = append(c.Messages, message)
+	idx[message.ID] = message
 
 	return nil
 }
@@ -963,7 +980,9 @@ func (s *State) messageRemoveByID(channelID, messageID string) error {
 		for i, m := range c.Messages {
 			if m.ID == messageID {
 				delete(idx, messageID)
-				c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
+				copy(c.Messages[i:], c.Messages[i+1:])
+				c.Messages[len(c.Messages)-1] = nil
+				c.Messages = c.Messages[:len(c.Messages)-1]
 				return nil
 			}
 		}
@@ -976,7 +995,9 @@ func (s *State) messageRemoveByID(channelID, messageID string) error {
 	// No index (state built before tracking started): fall back to scan.
 	for i, m := range c.Messages {
 		if m.ID == messageID {
-			c.Messages = append(c.Messages[:i], c.Messages[i+1:]...)
+			copy(c.Messages[i:], c.Messages[i+1:])
+			c.Messages[len(c.Messages)-1] = nil
+			c.Messages = c.Messages[:len(c.Messages)-1]
 			return nil
 		}
 	}

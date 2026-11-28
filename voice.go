@@ -69,8 +69,10 @@ type VoiceConnection struct {
 	// Used to allow blocking until connected
 	connected chan bool //nolint:unused // reserved for future use
 
-	// Used to pass the sessionid from onVoiceStateUpdate
-	// sessionRecv chan string UNUSED ATM
+	// Used to signal when sessionID is populated by onVoiceStateUpdate
+	sessionCh chan struct{}
+	// Used to signal when wsConn is re-established after a 4014 disconnect
+	reconnectedCh chan struct{}
 
 	aead         cipher.AEAD
 	nonceCounter atomic.Uint32
@@ -324,21 +326,28 @@ func (v *VoiceConnection) open() (err error) {
 		return
 	}
 
-	// TODO temp? loop to wait for the SessionID
-	i := 0
-	for {
-		if v.sessionID != "" {
-			break
+	if v.sessionID == "" {
+		if v.sessionCh == nil {
+			v.sessionCh = make(chan struct{})
 		}
+		ch := v.sessionCh
+		closeCh := v.close
+		v.Unlock()
 
-		if i > 20 { // only loop for up to 1 second total
+		timer := time.NewTimer(time.Second)
+		select {
+		case <-ch:
+			timer.Stop()
+		case <-closeCh:
+			timer.Stop()
+			v.Lock()
+			return fmt.Errorf("voice connection closed while waiting for Session ID")
+		case <-timer.C:
+		}
+		v.Lock()
+		if v.sessionID == "" {
 			return fmt.Errorf("did not receive voice Session ID in time")
 		}
-		// Release the lock, so sessionID can be populated upon receiving a VoiceStateUpdate event.
-		v.Unlock()
-		time.Sleep(50 * time.Millisecond)
-		i++
-		v.Lock()
 	}
 
 	// Connect to VoiceConnection Websocket
@@ -357,6 +366,10 @@ func (v *VoiceConnection) open() (err error) {
 	v.wsMutex.Lock()
 	v.wsConn = conn
 	v.wsMutex.Unlock()
+	if v.reconnectedCh != nil {
+		close(v.reconnectedCh)
+		v.reconnectedCh = nil
+	}
 
 	type voiceHandshakeData struct {
 		ServerID  string `json:"server_id"`
@@ -407,22 +420,22 @@ func (v *VoiceConnection) wsListen(wsConn *websocket.Conn, close <-chan struct{}
 				v.wsMutex.Lock()
 				v.wsConn = nil
 				v.wsMutex.Unlock()
+				if v.reconnectedCh == nil {
+					v.reconnectedCh = make(chan struct{})
+				}
+				reconnectedCh := v.reconnectedCh
 				v.Unlock()
 
 				// Wait for VOICE_SERVER_UPDATE.
 				// When the bot is moved by the user to another voice channel,
 				// VOICE_SERVER_UPDATE is received after the code 4014.
-				for i := 0; i < 5; i++ { // TODO: temp, wait for VoiceServerUpdate.
-					<-time.After(1 * time.Second)
-
-					v.RLock()
-					reconnected := v.wsConn != nil
-					v.RUnlock()
-					if !reconnected {
-						continue
-					}
+				timer := time.NewTimer(5 * time.Second)
+				select {
+				case <-reconnectedCh:
+					timer.Stop()
 					v.log(LogInformational, "successfully reconnected after 4014 manual disconnection")
 					return
+				case <-timer.C:
 				}
 
 				// When VOICE_SERVER_UPDATE is not received, disconnect as usual.
@@ -556,9 +569,17 @@ func (v *VoiceConnection) onEvent(message []byte) {
 			return
 		}
 
-		// TODO: error handling? meh
-		block, _ := aes.NewCipher(v.op4.SecretKey[:])
-		v.aead, _ = cipher.NewGCM(block)
+		block, err := aes.NewCipher(v.op4.SecretKey[:])
+		if err != nil {
+			v.log(LogError, "OP4 AES cipher error, %s", err)
+			return
+		}
+		aead, err := cipher.NewGCM(block)
+		if err != nil {
+			v.log(LogError, "OP4 GCM error, %s", err)
+			return
+		}
+		v.aead = aead
 
 		return
 
