@@ -3,3 +3,7 @@
 
 # Environment variables. Useful for examples.
 .env
+
+# Website build artifacts
+website/node_modules/
+website/dist/
