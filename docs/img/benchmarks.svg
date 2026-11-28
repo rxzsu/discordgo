@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430" role="img" aria-label="rxzsu/discordgo vs bwmarrin/discordgo benchmarks">
+  <defs>
+    <linearGradient id="forkGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5865F2"/>
+      <stop offset="100%" stop-color="#7983F5"/>
+    </linearGradient>
+    <linearGradient id="badgeGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1f6feb" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#5865F2" stop-opacity="0.28"/>
+    </linearGradient>
+    <style>
+      .bg { fill: #0d1117; stroke: #30363d; stroke-width: 1.5; }
+      .panel { fill: #161b22; stroke: #21262d; stroke-width: 1; }
+      .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #f0f6fc; }
+      .sub { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+      .panel-title { font: 600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6edf3; letter-spacing: 0.2px; }
+      .label { font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #c9d1d9; }
+      .val-fork { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #a5b4fc; }
+      .val-up { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+      .badge-txt { font: 700 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #7ee787; }
+      .legend-txt { font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #c9d1d9; }
+      .up-bar { fill: #30363d; }
+      .fork-bar { fill: url(#forkGrad); }
+      .badge-bg { fill: #238636; fill-opacity: 0.18; stroke: #2ea043; stroke-opacity: 0.4; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- Outer card -->
+  <rect class="bg" x="1" y="1" width="918" height="428" rx="14"/>
+
+  <!-- Header -->
+  <text class="title" x="28" y="38">rxzsu/discordgo vs bwmarrin/discordgo</text>
+  <text class="sub" x="28" y="58">AMD Ryzen 5 5600X · windows/amd64 · default encoding/json · -count=3 medians</text>
+
+  <!-- Legend -->
+  <rect x="615" y="25" width="12" height="12" rx="3" fill="url(#forkGrad)"/>
+  <text class="legend-txt" x="633" y="35">rxzsu/discordgo (fork)</text>
+  <rect x="615" y="45" width="12" height="12" rx="3" fill="#30363d" stroke="#484f58"/>
+  <text class="legend-txt" x="633" y="55">bwmarrin/discordgo (upstream)</text>
+
+  <!-- Left Panel: Latency -->
+  <rect class="panel" x="24" y="78" width="428" height="328" rx="10"/>
+  <text class="panel-title" x="42" y="104">Latency (ns/op — lower is better)</text>
+
+  <!-- Row 1: OnEventCompressed (max 12973 -> width 220) -->
+  <text class="label" x="42" y="132">OnEventCompressed</text>
+  <rect class="badge-bg" x="358" y="119" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="396" y="132" text-anchor="middle">4.39× faster</text>
+  <rect class="fork-bar" x="42" y="140" width="50" height="11" rx="3"/>
+  <text class="val-fork" x="98" y="149">2,954 ns</text>
+  <rect class="up-bar" x="42" y="155" width="220" height="11" rx="3"/>
+  <text class="val-up" x="268" y="164">12,973 ns</text>
+
+  <!-- Row 2: RequestPathWithBody (9654 -> 164, 3820 -> 65) -->
+  <text class="label" x="42" y="190">RequestPathWithBody</text>
+  <rect class="badge-bg" x="358" y="177" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="396" y="190" text-anchor="middle">2.53× faster</text>
+  <rect class="fork-bar" x="42" y="198" width="65" height="11" rx="3"/>
+  <text class="val-fork" x="113" y="207">3,820 ns</text>
+  <rect class="up-bar" x="42" y="213" width="164" height="11" rx="3"/>
+  <text class="val-up" x="212" y="222">9,654 ns</text>
+
+  <!-- Row 3: OnEventDispatch (4334 -> 74, 2475 -> 42) -->
+  <text class="label" x="42" y="248">OnEventDispatch</text>
+  <rect class="badge-bg" x="358" y="235" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="396" y="248" text-anchor="middle">1.75× faster</text>
+  <rect class="fork-bar" x="42" y="256" width="42" height="11" rx="3"/>
+  <text class="val-fork" x="90" y="265">2,475 ns</text>
+  <rect class="up-bar" x="42" y="271" width="74" height="11" rx="3"/>
+  <text class="val-up" x="122" y="280">4,334 ns</text>
+
+  <!-- Row 4: RequestPathNoOpts (1949 -> 33, 1543 -> 26) -->
+  <text class="label" x="42" y="306">RequestPathNoOpts</text>
+  <rect class="badge-bg" x="358" y="293" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="396" y="306" text-anchor="middle">1.26× faster</text>
+  <rect class="fork-bar" x="42" y="314" width="26" height="11" rx="3"/>
+  <text class="val-fork" x="74" y="323">1,543 ns</text>
+  <rect class="up-bar" x="42" y="329" width="33" height="11" rx="3"/>
+  <text class="val-up" x="81" y="338">1,949 ns</text>
+
+  <!-- Row 5: GetBucketConcurrent (scaled locally: 93.2 -> 180, 37.2 -> 72) -->
+  <text class="label" x="42" y="364">GetBucketConcurrent (12t)</text>
+  <rect class="badge-bg" x="358" y="351" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="396" y="364" text-anchor="middle">2.51× faster</text>
+  <rect class="fork-bar" x="42" y="372" width="72" height="11" rx="3"/>
+  <text class="val-fork" x="120" y="381">37.2 ns</text>
+  <rect class="up-bar" x="42" y="387" width="180" height="11" rx="3"/>
+  <text class="val-up" x="228" y="396">93.2 ns</text>
+
+  <!-- Right Panel: Memory -->
+  <rect class="panel" x="468" y="78" width="428" height="328" rx="10"/>
+  <text class="panel-title" x="486" y="104">Memory Allocated (B/op — lower is better)</text>
+
+  <!-- Row 1: OnEventCompressed (max 42850 -> width 220, 1378 -> 7) -->
+  <text class="label" x="486" y="132">OnEventCompressed</text>
+  <rect class="badge-bg" x="802" y="119" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="840" y="132" text-anchor="middle">31× less</text>
+  <rect class="fork-bar" x="486" y="140" width="7" height="11" rx="3"/>
+  <text class="val-fork" x="499" y="149">1,378 B (8 allocs)</text>
+  <rect class="up-bar" x="486" y="155" width="220" height="11" rx="3"/>
+  <text class="val-up" x="712" y="164">42,850 B (23 allocs)</text>
+
+  <!-- Row 2: RequestPathWithBody (21304 -> 109, 11752 -> 60) -->
+  <text class="label" x="486" y="190">RequestPathWithBody</text>
+  <rect class="badge-bg" x="802" y="177" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="840" y="190" text-anchor="middle">−45% mem</text>
+  <rect class="fork-bar" x="486" y="198" width="60" height="11" rx="3"/>
+  <text class="val-fork" x="552" y="207">11,752 B (24 allocs)</text>
+  <rect class="up-bar" x="486" y="213" width="109" height="11" rx="3"/>
+  <text class="val-up" x="601" y="222">21,304 B (42 allocs)</text>
+
+  <!-- Row 3: OnEventDispatch (2203 -> 12, 1377 -> 7) -->
+  <text class="label" x="486" y="248">OnEventDispatch</text>
+  <rect class="badge-bg" x="802" y="235" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="840" y="248" text-anchor="middle">−56% allocs</text>
+  <rect class="fork-bar" x="486" y="256" width="8" height="11" rx="3"/>
+  <text class="val-fork" x="500" y="265">1,377 B (8 allocs)</text>
+  <rect class="up-bar" x="486" y="271" width="14" height="11" rx="3"/>
+  <text class="val-up" x="506" y="280">2,203 B (18 allocs)</text>
+
+  <!-- Row 4: RequestPathNoOpts (2488 -> 16, 2280 -> 14) -->
+  <text class="label" x="486" y="306">RequestPathNoOpts</text>
+  <rect class="badge-bg" x="802" y="293" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="840" y="306" text-anchor="middle">−36% allocs</text>
+  <rect class="fork-bar" x="486" y="314" width="14" height="11" rx="3"/>
+  <text class="val-fork" x="506" y="323">2,280 B (16 allocs)</text>
+  <rect class="up-bar" x="486" y="329" width="16" height="11" rx="3"/>
+  <text class="val-up" x="508" y="338">2,488 B (25 allocs)</text>
+
+  <!-- Row 5: BucketIDFromURL (32 -> 90, 0 -> 2) -->
+  <text class="label" x="486" y="364">BucketIDFromURL</text>
+  <rect class="badge-bg" x="802" y="351" width="76" height="18" rx="9"/>
+  <text class="badge-txt" x="840" y="364" text-anchor="middle">0 allocs</text>
+  <rect class="fork-bar" x="486" y="372" width="3" height="11" rx="1.5"/>
+  <text class="val-fork" x="495" y="381">0 B (4.39 ns)</text>
+  <rect class="up-bar" x="486" y="387" width="90" height="11" rx="3"/>
+  <text class="val-up" x="582" y="396">32 B (26.45 ns)</text>
+</svg>
