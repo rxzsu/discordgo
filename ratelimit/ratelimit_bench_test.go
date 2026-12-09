@@ -1,4 +1,4 @@
-package discordgo
+package ratelimit
 
 import (
 	"net/http"

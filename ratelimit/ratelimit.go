@@ -1,4 +1,4 @@
-package discordgo
+package ratelimit
 
 import (
 	"context"
@@ -304,6 +304,11 @@ type Bucket struct {
 	Userdata        interface{}
 }
 
+// SetReset sets the bucket reset time (intended for tests).
+func (b *Bucket) SetReset(t time.Time) {
+	b.reset = t
+}
+
 // Release unlocks the bucket and reads the headers to update the buckets ratelimit info
 // and locks up the whole thing in case if there's a global ratelimit.
 func (b *Bucket) Release(headers http.Header) error {
@@ -461,9 +466,40 @@ func extendGlobalLimit(global *int64, reset int64) {
 	}
 }
 
+// DurationFromSeconds converts a floating-point seconds value to time.Duration.
+func DurationFromSeconds(seconds float64) (time.Duration, error) {
+	return durationFromSeconds(seconds)
+}
+
 func durationFromSeconds(seconds float64) (time.Duration, error) {
 	if math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds < 0 || seconds >= float64(math.MaxInt64)/float64(time.Second) {
 		return 0, fmt.Errorf("invalid rate-limit duration: %v seconds", seconds)
 	}
 	return time.Duration(math.Ceil(seconds * float64(time.Second))), nil
+}
+
+// TooManyRequests holds rate-limit metadata from a 429 response body.
+type TooManyRequests struct {
+	Message    string        `json:"message"`
+	RetryAfter time.Duration `json:"retry_after"`
+	Global     bool          `json:"global"`
+}
+
+// ReleaseWithLimit unlocks the bucket and applies both headers and a 429 body.
+func (b *Bucket) ReleaseWithLimit(headers http.Header, limited *TooManyRequests) error {
+	return b.release(headers, limited)
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }

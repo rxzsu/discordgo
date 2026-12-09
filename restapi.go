@@ -12,6 +12,7 @@ package discordgo
 
 import (
 	"bytes"
+	"github.com/rxzsu/discordgo/ratelimit"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -421,7 +422,15 @@ func (s *Session) requestWithConfig(cfg *RequestConfig, bucket *Bucket, sequence
 				limited = &decoded
 			}
 		}
-		releaseErr := bucket.release(resp.Header, limited)
+		var rlLimited *ratelimit.TooManyRequests
+		if limited != nil {
+			rlLimited = &ratelimit.TooManyRequests{
+				Message:    limited.Message,
+				RetryAfter: limited.RetryAfter,
+				Global:     limited.Global,
+			}
+		}
+		releaseErr := bucket.ReleaseWithLimit(resp.Header, rlLimited)
 		if err != nil {
 			return nil, err
 		}
