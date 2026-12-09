@@ -716,3 +716,15 @@ func VerifyInteraction(r *http.Request, key ed25519.PublicKey) bool {
 
 	return ed25519.Verify(key, msg.Bytes(), sig)
 }
+
+// Author returns the user who triggered the interaction, checking Member.User
+// for guild interactions and falling back to User for direct messages.
+func (i *Interaction) Author() *User {
+	if i == nil {
+		return nil
+	}
+	if i.Member != nil && i.Member.User != nil {
+		return i.Member.User
+	}
+	return i.User
+}
