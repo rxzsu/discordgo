@@ -1,0 +1,15 @@
+package discordgo
+
+import "github.com/rxzsu/discordgo/rest"
+
+// REST returns a v2 standalone REST sub-client sharing the session's token,
+// HTTP client, and rate limiter.
+func (s *Session) REST() *rest.Client {
+	return &rest.Client{
+		Token:       s.Token,
+		UserAgent:   s.UserAgent,
+		HTTPClient:  s.Client,
+		Ratelimiter: s.Ratelimiter,
+		MaxRetries:  s.MaxRestRetries,
+	}
+}
