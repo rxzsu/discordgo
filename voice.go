@@ -388,6 +388,10 @@ func (v *VoiceConnection) open() (err error) {
 	v.wsMutex.Unlock()
 	if err != nil {
 		v.log(LogWarning, "error sending init packet, %s", err)
+		v.wsMutex.Lock()
+		_ = conn.CloseNow()
+		v.wsConn = nil
+		v.wsMutex.Unlock()
 		return
 	}
 
@@ -725,6 +729,10 @@ func (v *VoiceConnection) udpOpen() (err error) {
 		v.log(LogWarning, "error connecting to udp addr %s, %s", addr.String(), err)
 		return
 	}
+	cleanupUDP := func() {
+		_ = v.udpConn.Close()
+		v.udpConn = nil
+	}
 
 	// Create a 74 byte array to store the packet data
 	sb := make([]byte, 74)
@@ -736,6 +744,7 @@ func (v *VoiceConnection) udpOpen() (err error) {
 	_, err = v.udpConn.Write(sb)
 	if err != nil {
 		v.log(LogWarning, "udp write error to %s, %s", addr.String(), err)
+		cleanupUDP()
 		return
 	}
 
@@ -755,11 +764,13 @@ func (v *VoiceConnection) udpOpen() (err error) {
 	_ = v.udpConn.SetReadDeadline(time.Time{})
 	if err != nil {
 		v.log(LogWarning, "udp discovery read error, %s, %s", addr.String(), err)
+		cleanupUDP()
 		return fmt.Errorf("udp discovery read failed: %w", err)
 	}
 
 	if rlen < 74 {
 		v.log(LogWarning, "received udp packet too small")
+		cleanupUDP()
 		return fmt.Errorf("received udp packet too small")
 	}
 
@@ -786,6 +797,7 @@ func (v *VoiceConnection) udpOpen() (err error) {
 	v.wsMutex.Unlock()
 	if err != nil {
 		v.log(LogWarning, "udp write error, %#v, %s", data, err)
+		cleanupUDP()
 		return
 	}
 
@@ -1131,7 +1143,16 @@ func (v *VoiceConnection) reconnect() {
 			return
 		}
 
-		<-time.After(wait * time.Second)
+		v.RLock()
+		closeCh := v.close
+		v.RUnlock()
+		timer := time.NewTimer(wait * time.Second)
+		select {
+		case <-timer.C:
+		case <-closeCh:
+			timer.Stop()
+			return
+		}
 		wait *= 2
 		if wait > 600 {
 			wait = 600

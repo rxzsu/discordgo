@@ -40,8 +40,8 @@ those and adds capabilities upstream lacks.
   3760ns / 15 allocs (~16% faster, ~47% fewer allocations per event).
 - Every gateway event in upstream copies the raw payload into a string
   for debug logging *before* checking the log level; the fork does not.
-- Plug in `goccy/go-json` or another fast JSON via the `Marshal`/`Unmarshal`
-  hooks for a further ~30–40% on dispatch (documented in README).
+- Plug in `bytedance/sonic` (`-tags sonic`) or another fast JSON via the `Marshal`/`Unmarshal`
+  hooks for up to 4× faster JSON marshaling (documented in README).
 
 ## Modern foundation
 

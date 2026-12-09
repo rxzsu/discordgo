@@ -417,3 +417,21 @@ func TestVoiceStateUpdateSignalsSessionCh(t *testing.T) {
 		t.Fatalf("sessionID=%q sessionCh=%v, want sid-123 and nil", got, n)
 	}
 }
+
+func TestOnVoiceStateUpdateNilStateSafety(t *testing.T) {
+	s := &Session{
+		VoiceConnections: map[string]*VoiceConnection{
+			"g1": {GuildID: "g1"},
+		},
+	}
+	// s.State is nil: must not panic.
+	s.onVoiceStateUpdate(&VoiceStateUpdate{
+		VoiceState: &VoiceState{GuildID: "g1", UserID: "u1"},
+	})
+
+	// s.State is non-nil but s.State.User is nil (pre-READY): must not panic.
+	s.State = NewState()
+	s.onVoiceStateUpdate(&VoiceStateUpdate{
+		VoiceState: &VoiceState{GuildID: "g1", UserID: "u1"},
+	})
+}

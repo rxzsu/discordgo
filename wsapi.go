@@ -23,6 +23,7 @@ import (
 	"hash/adler32"
 	"io"
 	"net/http"
+	"strconv"
 	"sync/atomic"
 	"time"
 
@@ -465,7 +466,11 @@ func (s *Session) sendGatewayHeartbeat(wsConn *websocket.Conn) error {
 	s.LastHeartbeatSent = s.heartbeatSentAt.UTC()
 	s.Unlock()
 	defer s.wsMutex.Unlock()
-	return wsjson.Write(context.Background(), wsConn, heartbeatOp{1, atomic.LoadInt64(s.sequence)})
+	var buf [32]byte
+	b := append(buf[:0], `{"op":1,"d":`...)
+	b = strconv.AppendInt(b, atomic.LoadInt64(s.sequence), 10)
+	b = append(b, '}')
+	return wsConn.Write(context.Background(), websocket.MessageText, b)
 }
 
 // heartbeat sends regular heartbeats to Discord so it knows the client
@@ -1437,7 +1442,7 @@ func (s *Session) onVoiceStateUpdate(st *VoiceStateUpdate) {
 	}
 
 	// We only care about events that are about us.
-	if s.State.User.ID != st.UserID {
+	if s.State == nil || s.State.User == nil || s.State.User.ID != st.UserID {
 		return
 	}
 
@@ -1582,8 +1587,12 @@ func (s *Session) reconnect() {
 				// stability in those edge cases.
 				if s.ShouldReconnectVoiceOnSessionError {
 					s.RLock()
-					defer s.RUnlock()
+					vcs := make([]*VoiceConnection, 0, len(s.VoiceConnections))
 					for _, v := range s.VoiceConnections {
+						vcs = append(vcs, v)
+					}
+					s.RUnlock()
+					for _, v := range vcs {
 
 						s.log(LogInformational, "reconnecting voice connection to guild %s", v.GuildID)
 						go v.reconnect()

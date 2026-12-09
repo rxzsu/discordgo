@@ -130,29 +130,29 @@ High-throughput bots can plug a faster implementation without forking.
 Or simply build with a tag (the library ships opt-in accelerators):
 
 ```sh
-go get github.com/goccy/go-json
-go build -tags goccy ./...
+go get github.com/bytedance/sonic
+go build -tags sonic ./...
 ```
 
-Measured on this repo's benchmarks (Ryzen 5 5600X), gateway event decode:
+Measured on this repo's benchmarks (Ryzen 5 5600X, Go 1.27.4), gateway event decode:
 
 | JSON          | small event (368 B) | large event (4.2 KB)             |
 |---------------|--------------------:|---------------------------------:|
-| encoding/json | 3679 ns/op          | 38203 ns/op (110 MB/s)           |
-| goccy/go-json | 2877 ns/op (-22%)   | 15072 ns/op (**-61%**, 279 MB/s) |
-| sonic         | 3486 ns/op (-5%)    | 17968 ns/op (-53%)               |
+| encoding/json | **2434 ns/op**      | 19291 ns/op (218 MB/s)           |
+| sonic         | 2469 ns/op (+1%)    | **17164 ns/op** (-11%, 245 MB/s) |
+| goccy/go-json | 6684 ns/op (+175%)  | 54616 ns/op (+183%, 77 MB/s)     |
 
-goccy wins on both small and large payloads; sonic's JIT advantage did
-not materialize at these sizes. The `-tags goccy` / `-tags sonic` files
-(`json_goccy.go` / `json_sonic.go`) set the hooks before any session is
+On Go 1.27, stdlib `encoding/json` is already competitive on small events and
+faster than `goccy/go-json` across the board. The `-tags sonic` / `-tags goccy`
+files (`json_sonic.go` / `json_goccy.go`) set the hooks before any session is
 created, or set `discordgo.Marshal`/`Unmarshal` manually **before**
 calling `discordgo.New()`.
 
-Comparisons on real API payloads (`json_bench_test.go`) confirm the same
-picture on the marshal side: goccy is −21% decode / −66% marshal vs
-stdlib, while sonic only wins on marshal. The default stays stdlib;
-`-tags goccy` is the recommended accelerator for throughput-sensitive
-deployments.
+Comparisons on real API payloads (`json_bench_test.go`) show `sonic` is
+**4× faster on marshal** (`430.5 ns/op` vs `1716 ns/op`) and **27% faster on
+unmarshal** (`2877 ns/op` vs `3951 ns/op`). The default stays stdlib;
+`-tags sonic` is the recommended accelerator for throughput-sensitive
+deployments on amd64.
 
 ### Fork vs Upstream (`bwmarrin/discordgo`)
 

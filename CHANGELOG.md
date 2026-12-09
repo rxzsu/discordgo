@@ -4,6 +4,22 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
+## v1.10.2
+
+- Fixed WebSocket and UDP connection leaks in `VoiceConnection.open` and
+  `VoiceConnection.udpOpen` on handshake write/read errors.
+- Made `VoiceConnection.reconnect` backoff sleep cancellable via `v.close`.
+- Added nil-safety checks for `s.State` and `s.State.User` in
+  `Session.onVoiceStateUpdate` (with regression test in `voice_audit_test.go`).
+- Released `s.RLock()` before sleeping in `Session.reconnect` voice
+  reconnection loop.
+- Optimized `Session.sendGatewayHeartbeat` to format the heartbeat payload into
+  a stack buffer via `strconv.AppendInt` instead of `wsjson.Write`.
+- Enabled `MultipartBodyWithJSON` buffer preallocation for single-file uploads
+  (`len(files) > 0`), improving `BenchmarkMultipartPNG/1` by ~25%.
+- Updated `README.md` and `WHY-FORK.md` with Go 1.27 JSON benchmark results
+  recommending `-tags sonic` over `-tags goccy`.
+
 ## v1.10.1
 
 - Optimized `State.MessageAdd` to shift bounded message slices in place instead

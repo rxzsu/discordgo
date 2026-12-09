@@ -34,8 +34,8 @@ func MultipartBodyWithJSON(data interface{}, files []*File) (requestContentType 
 		return
 	}
 
-	// Multiple known-size attachments can otherwise make the buffer grow repeatedly.
-	if len(files) > 1 {
+	// Known-size attachments can otherwise make the buffer grow repeatedly.
+	if len(files) > 0 {
 		const maxReserve = 8 << 20
 		size := len(payload) + 256
 		for _, file := range files {
