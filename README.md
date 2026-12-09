@@ -168,7 +168,7 @@ Head-to-head benchmarks on the same machine (`AMD Ryzen 5 5600X`, `windows/amd64
 | `OnEventDispatch` (text `MESSAGE_CREATE`) | **2,475 ns** · 1,377 B · 8 allocs | 4,334 ns · 2,203 B · 18 allocs | **1.75× faster**, **−56% allocs** |
 | `RequestPathNoOpts` (empty REST request) | **1,543 ns** · 2,280 B · 16 allocs | 1,949 ns · 2,488 B · 25 allocs | **1.26× faster**, **−36% allocs** |
 | `StateMessageAdd` (message state cache) | **154.4 ns** · 484 B · 2 allocs | 181.9 ns · 460 B · 3 allocs | **1.18× faster**, **−1 alloc** |
-| `GetBucketSerial` (single-thread rate limiter) | 41.46 ns · 0 B · 0 allocs | **11.30 ns** · 0 B · 0 allocs | Upstream 3.67× faster uncontended (fork hashes into 16 shards) |
+| `GetBucketSerial` (single-thread rate limiter) | 25.92 ns · 0 B · 0 allocs | **11.30 ns** · 0 B · 0 allocs | Upstream 2.29× faster uncontended (fork hashes into 16 shards) |
 
 > Plus fork-only optimizations: `BucketIDFromURL` runs in **4.39 ns / 0 allocs** (vs `26.45 ns / 1 alloc` for `strings.SplitN`), and `DispatchWorkers` bounds goroutines during event storms.
 

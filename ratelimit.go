@@ -62,11 +62,17 @@ func NewRatelimiter() *RateLimiter {
 
 // shardFor returns the shard responsible for a bucket key.
 func (r *RateLimiter) shardFor(key string) *rateLimitShard {
-	var h uint32
-	for i := 0; i < len(key); i++ {
+	// Discord bucket keys share a long fixed URL prefix; hashing the tail
+	// (up to 16 bytes) distributes shards evenly without scanning the prefix.
+	start := 0
+	if len(key) > 16 {
+		start = len(key) - 16
+	}
+	h := uint32(len(key))
+	for i := start; i < len(key); i++ {
 		h = h*31 + uint32(key[i])
 	}
-	return &r.shards[h%rateLimitShards]
+	return &r.shards[h&(rateLimitShards-1)]
 }
 
 // GetBucket retrieves or creates a bucket
