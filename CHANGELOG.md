@@ -4,6 +4,14 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
+## v1.10.3
+
+- Optimized `RateLimiter.shardFor` tail hashing and bitmask indexing,
+  improving `GetBucketSerial` from `41.46 ns/op` to `25.92 ns/op` and
+  `GetBucketConcurrent` to `34.11 ns/op`.
+- Added `docs/img/benchmarks_v1.10.2.svg` and cleaned up `README.md` benchmark
+  tables.
+
 ## v1.10.2
 
 - Fixed WebSocket and UDP connection leaks in `VoiceConnection.open` and
