@@ -164,17 +164,13 @@ Head-to-head benchmarks on the same machine (`AMD Ryzen 5 5600X`, `windows/amd64
 |---|---:|---:|---:|
 | `OnEventCompressed` (zlib gateway event) | **2,954 ns** · 1,378 B · 8 allocs | 12,973 ns · 42,850 B · 23 allocs | **4.39× faster**, **31× less memory** |
 | `RequestPathWithBody` (8 KiB REST + headers) | **3,820 ns** · 11,752 B · 24 allocs | 9,654 ns · 21,304 B · 42 allocs | **2.53× faster**, **−45% memory** |
-| `GetBucketConcurrent` (12-thread rate limiter) | **37.20 ns** · 48 B · 1 alloc | 93.21 ns · 48 B · 1 alloc | **2.51× faster** (16 shards) |
+| `GetBucketConcurrent` (12-thread rate limiter) | **34.11 ns** · 48 B · 1 alloc | 93.21 ns · 48 B · 1 alloc | **2.73× faster** (16 shards) |
 | `OnEventDispatch` (text `MESSAGE_CREATE`) | **2,475 ns** · 1,377 B · 8 allocs | 4,334 ns · 2,203 B · 18 allocs | **1.75× faster**, **−56% allocs** |
 | `RequestPathNoOpts` (empty REST request) | **1,543 ns** · 2,280 B · 16 allocs | 1,949 ns · 2,488 B · 25 allocs | **1.26× faster**, **−36% allocs** |
 | `StateMessageAdd` (message state cache) | **154.4 ns** · 484 B · 2 allocs | 181.9 ns · 460 B · 3 allocs | **1.18× faster**, **−1 alloc** |
 | `GetBucketSerial` (single-thread rate limiter) | 25.92 ns · 0 B · 0 allocs | **11.30 ns** · 0 B · 0 allocs | Upstream 2.29× faster uncontended (fork hashes into 16 shards) |
 
-> Plus fork-only optimizations: `BucketIDFromURL` runs in **4.39 ns / 0 allocs** (vs `26.45 ns / 1 alloc` for `strings.SplitN`), and `DispatchWorkers` bounds goroutines during event storms.
-
-<p align="center">
-  <img src="docs/img/benchmarks.svg" alt="rxzsu/discordgo vs bwmarrin/discordgo benchmarks" width="100%">
-</p>
+> Plus fork-only optimizations: `BucketIDFromURL` runs in **4.39 ns / 0 allocs** (vs `26.45 ns / 1 alloc` for `strings.SplitN`), `MultipartBodyWithJSON` preallocates buffers for single-file uploads (`55.8 µs` vs `74.2 µs`), and `DispatchWorkers` bounds goroutines during event storms.
 
 ### Observing REST requests
 
