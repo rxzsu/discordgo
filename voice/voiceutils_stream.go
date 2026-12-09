@@ -1,6 +1,6 @@
-package discordgo
+package voice
 
-// This file implements streaming helpers on top of the public VoiceConnection
+// This file implements streaming helpers on top of the public discordgo.VoiceConnection
 // API (Ready, OpusSend, Speaking): paced sending of pre-encoded opus frames,
 // PCM-to-opus plumbing behind a user supplied encoder, trailing-silence
 // flushing and graceful stops. Everything is standard library only and works
@@ -8,6 +8,7 @@ package discordgo
 // existing voice behaviour is changed.
 
 import (
+	"github.com/rxzsu/discordgo"
 	"errors"
 	"time"
 )
@@ -34,7 +35,7 @@ var OpusSilenceFrame = []byte{0xF8, 0xFF, 0xFE}
 const DefaultVoiceTrailingSilence = 5
 
 var (
-	// ErrVoiceNotReady is returned when audio is sent to a VoiceConnection
+	// ErrVoiceNotReady is returned when audio is sent to a discordgo.VoiceConnection
 	// that has not finished its handshake (Ready false or no OpusSend channel).
 	ErrVoiceNotReady = errors.New("discordgo: voice connection is not ready")
 	// ErrVoiceStopped is returned when a voice send was aborted through the
@@ -51,7 +52,7 @@ var (
 //
 // The library creates vc.OpusSend during the voice handshake, so a ready
 // connection always has a usable OpusSend channel.
-func WaitVoiceReady(vc *VoiceConnection, timeout time.Duration) error {
+func WaitVoiceReady(vc *discordgo.VoiceConnection, timeout time.Duration) error {
 	if vc == nil {
 		return ErrVoiceNotReady
 	}
@@ -175,7 +176,7 @@ type OpusEncodeFunc func(pcm []int16) ([]byte, error)
 // indicator (unless disabled). It returns ErrVoiceStopped when the stop
 // signal fired before the stream finished, and never returns nil OpusSend
 // errors: sending is aborted with ErrVoiceNotReady instead.
-func SendOpusFrames(vc *VoiceConnection, frames [][]byte, opts ...VoiceSendOption) error {
+func SendOpusFrames(vc *discordgo.VoiceConnection, frames [][]byte, opts ...VoiceSendOption) error {
 	o := voiceSendOptions(opts)
 	return sendVoiceStreamFrames(vc, frames, &o)
 }
@@ -183,7 +184,7 @@ func SendOpusFrames(vc *VoiceConnection, frames [][]byte, opts ...VoiceSendOptio
 // SendOpusStream behaves like SendOpusFrames but consumes frames from ch
 // until it is closed or the stop signal fires (the stop is observed while
 // waiting for the next frame as well).
-func SendOpusStream(vc *VoiceConnection, ch <-chan []byte, opts ...VoiceSendOption) error {
+func SendOpusStream(vc *discordgo.VoiceConnection, ch <-chan []byte, opts ...VoiceSendOption) error {
 	o := voiceSendOptions(opts)
 	next := func() ([]byte, bool, error) {
 		select {
@@ -202,7 +203,7 @@ func SendOpusStream(vc *VoiceConnection, ch <-chan []byte, opts ...VoiceSendOpti
 // a partial trailing frame is zero-padded before it is encoded. The slice
 // handed to encode is only valid for the duration of the call. A nil encoder
 // returns ErrVoiceNoEncoder.
-func SendPCMStream(vc *VoiceConnection, ch <-chan []int16, encode OpusEncodeFunc, opts ...VoiceSendOption) error {
+func SendPCMStream(vc *discordgo.VoiceConnection, ch <-chan []int16, encode OpusEncodeFunc, opts ...VoiceSendOption) error {
 	if encode == nil {
 		return ErrVoiceNoEncoder
 	}
@@ -242,7 +243,7 @@ func SendPCMStream(vc *VoiceConnection, ch <-chan []int16, encode OpusEncodeFunc
 // SendPCM16 chunks a complete PCM buffer into VoiceFrameSamples frames,
 // encodes each one with encode and streams the result with SendOpusFrames
 // semantics. The final partial frame is zero-padded.
-func SendPCM16(vc *VoiceConnection, pcm []int16, encode OpusEncodeFunc, opts ...VoiceSendOption) error {
+func SendPCM16(vc *discordgo.VoiceConnection, pcm []int16, encode OpusEncodeFunc, opts ...VoiceSendOption) error {
 	if encode == nil {
 		return ErrVoiceNoEncoder
 	}
@@ -268,7 +269,7 @@ func SendPCM16(vc *VoiceConnection, pcm []int16, encode OpusEncodeFunc, opts ...
 // playing) and is safe to call after any send. The trailing silence count
 // and interval come from opts (defaults: DefaultVoiceTrailingSilence frames
 // at VoiceFrameDuration).
-func StopVoice(vc *VoiceConnection, opts ...VoiceSendOption) error {
+func StopVoice(vc *discordgo.VoiceConnection, opts ...VoiceSendOption) error {
 	if vc == nil {
 		return ErrVoiceNotReady
 	}
@@ -288,14 +289,14 @@ func StopVoice(vc *VoiceConnection, opts ...VoiceSendOption) error {
 	flushVoiceSilence(sendCh, &o, tickC)
 	if !o.SkipSpeaking {
 		if err := vc.Speaking(false); err != nil {
-			vc.log(LogDebug, "voiceutils: speaking(false) error, %s", err)
+			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", err) }
 		}
 	}
 	return nil
 }
 
 // sendVoiceStreamFrames is SendOpusFrames with pre-resolved options.
-func sendVoiceStreamFrames(vc *VoiceConnection, frames [][]byte, o *VoiceSendOptions) error {
+func sendVoiceStreamFrames(vc *discordgo.VoiceConnection, frames [][]byte, o *VoiceSendOptions) error {
 	i := 0
 	next := func() ([]byte, bool, error) {
 		if i >= len(frames) {
@@ -313,7 +314,7 @@ func sendVoiceStreamFrames(vc *VoiceConnection, frames [][]byte, o *VoiceSendOpt
 // and push them into the channel paced by the options, then clean up. next
 // returns (frame, true, nil) per frame, (nil, false, nil) on natural end of
 // stream or an error to abort with.
-func sendVoiceStream(vc *VoiceConnection, next func() ([]byte, bool, error), o *VoiceSendOptions) error {
+func sendVoiceStream(vc *discordgo.VoiceConnection, next func() ([]byte, bool, error), o *VoiceSendOptions) error {
 	if vc == nil {
 		return ErrVoiceNotReady
 	}
@@ -336,7 +337,7 @@ func sendVoiceStream(vc *VoiceConnection, next func() ([]byte, bool, error), o *
 		if err := vc.Speaking(true); err != nil {
 			// Best effort: keep going, frames still flow through
 			// OpusSend even when the speaking websocket write fails.
-			vc.log(LogWarning, "voiceutils: speaking(true) error, %s", err)
+			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 0, "voiceutils: speaking(true) error, %s", err) }
 		}
 	}
 
@@ -344,7 +345,7 @@ func sendVoiceStream(vc *VoiceConnection, next func() ([]byte, bool, error), o *
 
 	if !o.SkipSpeaking {
 		if serr := vc.Speaking(false); serr != nil {
-			vc.log(LogDebug, "voiceutils: speaking(false) error, %s", serr)
+			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", serr) }
 		}
 	}
 	return err

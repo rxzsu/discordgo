@@ -1,4 +1,4 @@
-package discordgo
+package voice
 
 // Pure PCM helper functions for 16-bit mono audio at Discord's voice sample
 // rate (48 kHz, VoiceFrameSamples samples per 20 ms frame). They are small

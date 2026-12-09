@@ -1,4 +1,4 @@
-package discordgo
+package voice
 
 // DCA stream parsing, standard library only (bufio + encoding/json + encoding/binary).
 //

@@ -1,6 +1,7 @@
-package discordgo
+package voice
 
 import (
+	"github.com/rxzsu/discordgo"
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
@@ -14,11 +15,11 @@ import (
 	"time"
 )
 
-// newTestVoiceConn returns a fake VoiceConnection that never touches the
+// newTestVoiceConn returns a fake discordgo.VoiceConnection that never touches the
 // network: audio "sends" are reads from the public OpusSend channel, exactly
 // what the real opusSender goroutine consumes.
-func newTestVoiceConn(buffer int) *VoiceConnection {
-	return &VoiceConnection{
+func newTestVoiceConn(buffer int) *discordgo.VoiceConnection {
+	return &discordgo.VoiceConnection{
 		Ready:     true,
 		OpusSend:  make(chan []byte, buffer),
 		GuildID:   "g1",
@@ -61,7 +62,7 @@ func TestWaitVoiceReady(t *testing.T) {
 		t.Fatalf("ready connection must pass immediately: %v", err)
 	}
 
-	notReady := &VoiceConnection{}
+	notReady := &discordgo.VoiceConnection{}
 	if err := WaitVoiceReady(notReady, 40*time.Millisecond); !errors.Is(err, ErrVoiceNotReady) {
 		t.Fatalf("expected ErrVoiceNotReady on timeout, got %v", err)
 	}
@@ -70,7 +71,7 @@ func TestWaitVoiceReady(t *testing.T) {
 	}
 
 	// Becoming ready mid-wait succeeds.
-	late := &VoiceConnection{}
+	late := &discordgo.VoiceConnection{}
 	go func() {
 		time.Sleep(30 * time.Millisecond)
 		late.Lock()
@@ -151,13 +152,13 @@ func TestSendOpusFramesPacing(t *testing.T) {
 }
 
 func TestSendOpusFramesNotReady(t *testing.T) {
-	vc := &VoiceConnection{Ready: false, OpusSend: make(chan []byte, 1)}
+	vc := &discordgo.VoiceConnection{Ready: false, OpusSend: make(chan []byte, 1)}
 	if err := SendOpusFrames(vc, [][]byte{{0x01}}, WithVoiceReadyTimeout(30*time.Millisecond)); !errors.Is(err, ErrVoiceNotReady) {
 		t.Fatalf("expected ErrVoiceNotReady, got %v", err)
 	}
 
 	// Ready flag set but no OpusSend channel: same error.
-	vc2 := &VoiceConnection{Ready: true}
+	vc2 := &discordgo.VoiceConnection{Ready: true}
 	if err := SendOpusFrames(vc2, [][]byte{{0x01}}, WithVoiceReadyTimeout(0)); !errors.Is(err, ErrVoiceNotReady) {
 		t.Fatalf("expected ErrVoiceNotReady for nil OpusSend, got %v", err)
 	}
@@ -422,7 +423,7 @@ func TestStopVoice(t *testing.T) {
 	}
 
 	// A connection without OpusSend has nothing to flush.
-	if err := StopVoice(&VoiceConnection{}); err != nil {
+	if err := StopVoice(&discordgo.VoiceConnection{}); err != nil {
 		t.Fatalf("StopVoice on unopened connection returned %v", err)
 	}
 	if err := StopVoice(nil); !errors.Is(err, ErrVoiceNotReady) {
@@ -793,7 +794,7 @@ func TestReadDCAFile(t *testing.T) {
 }
 
 func TestSendDCAEndToEnd(t *testing.T) {
-	// dca0 file -> reader -> paced send into a fake VoiceConnection.
+	// dca0 file -> reader -> paced send into a fake discordgo.VoiceConnection.
 	frames := [][]byte{{0x0A}, {0x0B}, {0x0C}}
 	raw := buildDCA0(t, map[string]interface{}{"opus": "audio"}, frames)
 
