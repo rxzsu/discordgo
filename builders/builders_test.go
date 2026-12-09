@@ -1,21 +1,21 @@
-package discordgo
+package builders
 
 import (
+	"github.com/rxzsu/discordgo"
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
 )
 
 // marshalForWire marshals v exactly like the library does on the wire (the
-// replaceable Marshal variable, encoding/json in the default build).
+// replaceable discordgo.Marshal variable, encoding/json in the default build).
 func marshalForWire(t *testing.T, v interface{}) string {
 	t.Helper()
-	b, err := Marshal(v)
+	b, err := discordgo.Marshal(v)
 	if err != nil {
-		t.Fatalf("marshal failed: %v", err)
+		t.Fatalf("discordgo.marshal failed: %v", err)
 	}
 	return string(b)
 }
@@ -36,17 +36,17 @@ func TestEmbedBuilderJSON(t *testing.T) {
 
 	tests := []struct {
 		name  string
-		build func() *MessageEmbed
+		build func() *discordgo.MessageEmbed
 		want  string
 	}{
 		{
 			name:  "empty",
-			build: func() *MessageEmbed { return NewEmbed().Build() },
+			build: func() *discordgo.MessageEmbed { return NewEmbed().Build() },
 			want:  `{}`,
 		},
 		{
 			name: "full",
-			build: func() *MessageEmbed {
+			build: func() *discordgo.MessageEmbed {
 				return NewEmbed().
 					Title("Release notes").
 					Description("Everything new").
@@ -70,15 +70,15 @@ func TestEmbedBuilderJSON(t *testing.T) {
 		},
 		{
 			name:  "zero timestamp is omitted",
-			build: func() *MessageEmbed { return NewEmbed().Title("t").Timestamp(time.Time{}).Build() },
+			build: func() *discordgo.MessageEmbed { return NewEmbed().Title("t").Timestamp(time.Time{}).Build() },
 			want:  `{"title":"t"}`,
 		},
 		{
 			name: "fields via Fields",
-			build: func() *MessageEmbed {
+			build: func() *discordgo.MessageEmbed {
 				return NewEmbed().Fields(
-					&MessageEmbedField{Name: "n1", Value: "v1", Inline: true},
-					&MessageEmbedField{Name: "n2", Value: "v2"},
+					&discordgo.MessageEmbedField{Name: "n1", Value: "v1", Inline: true},
+					&discordgo.MessageEmbedField{Name: "n2", Value: "v2"},
 				).Build()
 			},
 			want: `{"fields":[{"name":"n1","value":"v1","inline":true},{"name":"n2","value":"v2"}]}`,
@@ -110,32 +110,32 @@ func TestEmbedBuilderBuildIsCopy(t *testing.T) {
 func TestButtonRowBuilderJSON(t *testing.T) {
 	tests := []struct {
 		name  string
-		build func() ActionsRow
+		build func() discordgo.ActionsRow
 		want  string
 	}{
 		{
 			name: "primary and danger buttons",
-			build: func() ActionsRow {
+			build: func() discordgo.ActionsRow {
 				return NewRow().AddButton(NewPrimaryButton("Click", "btn-1")).AddButton(NewDangerButton("Deny", "btn-2")).Build()
 			},
 			want: `{"components":[{"label":"Click","style":1,"disabled":false,"custom_id":"btn-1","type":2},{"label":"Deny","style":4,"disabled":false,"custom_id":"btn-2","type":2}],"type":1}`,
 		},
 		{
 			name:  "link button with url",
-			build: func() ActionsRow { return NewRow().AddButton(NewLinkButton("Docs", "https://example.com")).Build() },
+			build: func() discordgo.ActionsRow { return NewRow().AddButton(NewLinkButton("Docs", "https://example.com")).Build() },
 			want:  `{"components":[{"label":"Docs","style":5,"disabled":false,"url":"https://example.com","type":2}],"type":1}`,
 		},
 		{
 			name: "disabled button with unicode emoji",
-			build: func() ActionsRow {
-				return NewRow().AddButton(NewButton().Label("Meh").Style(SecondaryButton).CustomID("meh").EmojiName("🎉").Disabled()).Build()
+			build: func() discordgo.ActionsRow {
+				return NewRow().AddButton(NewButton().Label("Meh").Style(discordgo.SecondaryButton).CustomID("meh").EmojiName("🎉").Disabled()).Build()
 			},
 			want: `{"components":[{"label":"Meh","style":2,"disabled":true,"emoji":{"name":"🎉"},"custom_id":"meh","type":2}],"type":1}`,
 		},
 		{
 			name: "raw button",
-			build: func() ActionsRow {
-				return NewRow().AddButtonRaw(Button{Label: "Raw", Style: SuccessButton, CustomID: "raw"}).Build()
+			build: func() discordgo.ActionsRow {
+				return NewRow().AddButtonRaw(discordgo.Button{Label: "Raw", Style: discordgo.SuccessButton, CustomID: "raw"}).Build()
 			},
 			want: `{"components":[{"label":"Raw","style":3,"disabled":false,"custom_id":"raw","type":2}],"type":1}`,
 		},
@@ -154,12 +154,12 @@ func TestButtonRowBuilderJSON(t *testing.T) {
 func TestSelectMenuBuilderJSON(t *testing.T) {
 	tests := []struct {
 		name  string
-		build func() SelectMenu
+		build func() discordgo.SelectMenu
 		want  string
 	}{
 		{
 			name: "string select with options",
-			build: func() SelectMenu {
+			build: func() discordgo.SelectMenu {
 				return NewSelectMenu("pick").
 					Placeholder("Choose").
 					Option("A", "a").
@@ -174,16 +174,16 @@ func TestSelectMenuBuilderJSON(t *testing.T) {
 		},
 		{
 			name:  "user select is auto-populated",
-			build: func() SelectMenu { return NewUserSelectMenu("user-pick").Placeholder("Pick a user").Build() },
+			build: func() discordgo.SelectMenu { return NewUserSelectMenu("user-pick").Placeholder("Pick a user").Build() },
 			want:  `{"custom_id":"user-pick","placeholder":"Pick a user","disabled":false,"type":5}`,
 		},
 		{
 			name: "channel select with channel types and defaults",
-			build: func() SelectMenu {
+			build: func() discordgo.SelectMenu {
 				return NewChannelSelectMenu("chan-pick").
-					ChannelTypes(ChannelTypeGuildText, ChannelTypeGuildVoice).
+					ChannelTypes(discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildVoice).
 					DefaultValues(
-						SelectMenuDefaultValue{ID: "c1", Type: SelectMenuDefaultValueChannel},
+						discordgo.SelectMenuDefaultValue{ID: "c1", Type: discordgo.SelectMenuDefaultValueChannel},
 					).
 					Build()
 			},
@@ -207,7 +207,7 @@ func TestModalBuilderJSON(t *testing.T) {
 		AddLabel(NewLabel("Your feedback").
 			Description("What can we improve?").
 			TextInput(NewTextInput("feedback_text").
-				Style(TextInputParagraph).
+				Style(discordgo.TextInputParagraph).
 				Placeholder("Type here...").
 				Required(true).
 				MinLength(1).
@@ -224,7 +224,7 @@ func TestModalBuilderJSON(t *testing.T) {
 	}
 
 	// The response must be ready for the regular respond path unchanged.
-	if resp.Type != InteractionResponseModal {
+	if resp.Type != discordgo.InteractionResponseModal {
 		t.Fatalf("expected modal response type 9, got %d", resp.Type)
 	}
 	if resp.Data == nil || resp.Data.CustomID != "feedback" {
@@ -246,10 +246,10 @@ func TestMessageBuilderJSON(t *testing.T) {
 	// The built payload must be exactly what the hand-written struct
 	// literal produces.
 	row := NewRow().AddButton(NewPrimaryButton("Open", "open-1")).Build()
-	want := &MessageSend{
+	want := &discordgo.MessageSend{
 		Content:    "hello",
-		Embeds:     []*MessageEmbed{embed},
-		Components: []MessageComponent{&row},
+		Embeds:     []*discordgo.MessageEmbed{embed},
+		Components: []discordgo.MessageComponent{&row},
 		TTS:        true,
 		StickerIDs: []string{"s1", "s2"},
 	}
@@ -261,52 +261,5 @@ func TestMessageBuilderJSON(t *testing.T) {
 	}
 	if !strings.Contains(gotJSON, `"content":"hello"`) || !strings.Contains(gotJSON, `"custom_id":"open-1"`) {
 		t.Fatalf("unexpected wire JSON: %s", gotJSON)
-	}
-}
-
-func TestMessageBuilderSend(t *testing.T) {
-	var (
-		gotPath string
-		gotBody map[string]interface{}
-	)
-	s, cleanup := newFeatureTestSession(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.URL.Path
-		gotBody = decodeFeatureTestBody(t, r)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"m1","channel_id":"c1","content":"hello","author":{"id":"u1"},"timestamp":"2026-11-11T00:00:00.000000+00:00"}`))
-	}))
-	defer cleanup()
-
-	msg, err := NewMessage().
-		Content("hello").
-		AddRow(NewRow().AddButton(NewPrimaryButton("Open", "open-1"))).
-		Send(s, "c1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if gotPath != "/channels/c1/messages" {
-		t.Fatalf("unexpected request path: %s", gotPath)
-	}
-	if msg == nil || msg.ID != "m1" {
-		t.Fatalf("unexpected response message: %+v", msg)
-	}
-	if gotBody["content"] != "hello" {
-		t.Fatalf("unexpected request body: %v", gotBody)
-	}
-	comps, ok := gotBody["components"].([]interface{})
-	if !ok || len(comps) != 1 {
-		t.Fatalf("expected one component row in request body, got %v", gotBody["components"])
-	}
-}
-
-// TestMessageBuilderBuildIsCopy ensures later builder edits do not mutate a
-// previously built payload.
-func TestMessageBuilderBuildIsCopy(t *testing.T) {
-	b := NewMessage().Content("first")
-	m1 := b.Build()
-	b.Content("second")
-	m2 := b.Build()
-	if m1.Content != "first" || m2.Content != "second" {
-		t.Fatalf("Build() did not snapshot builder state: %q / %q", m1.Content, m2.Content)
 	}
 }

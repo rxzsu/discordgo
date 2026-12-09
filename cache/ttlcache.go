@@ -12,7 +12,7 @@
 // so it can be used for any purpose (ttlcache_state.go provides an
 // optional Session/State oriented wrapper).
 
-package discordgo
+package cache
 
 import (
 	"container/heap"
@@ -294,7 +294,15 @@ func (c *TTLCache[K, V]) Delete(key K) bool {
 }
 
 // deleteMatching atomically removes entries and detaches loads matching a key.
-func (c *TTLCache[K, V]) deleteMatching(match func(K) bool) {
+// HasInflight reports whether key currently has an active in-flight loader.
+func (c *TTLCache[K, V]) HasInflight(key K) bool {
+	c.mu.Lock()
+	_, ok := c.inflight[key]
+	c.mu.Unlock()
+	return ok
+}
+
+func (c *TTLCache[K, V]) DeleteMatching(match func(K) bool) {
 	c.mu.Lock()
 	for key := range c.inflight {
 		if match(key) {

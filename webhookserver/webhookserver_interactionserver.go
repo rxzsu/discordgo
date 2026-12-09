@@ -23,9 +23,10 @@
 //	    })
 //	http.ListenAndServe(":8080", is) // or http.Handle("/interactions", is)
 
-package discordgo
+package webhookserver
 
 import (
+	"github.com/rxzsu/discordgo"
 	"crypto/ed25519"
 	"encoding/hex"
 	"fmt"
@@ -50,11 +51,11 @@ const (
 // InteractionHandler processes a decoded interaction and returns the response
 // that is written back to Discord as the HTTP response body.
 //
-// Returning a nil *InteractionResponse means "no immediate response": with
+// Returning a nil *discordgo.InteractionResponse means "no immediate response": with
 // InteractionServer.AutoDefer the server answers with a deferred
 // channel-message ACK (type 5) so followup messages can be sent through the
 // REST API later, otherwise a bare 204 No Content is written.
-type InteractionHandler func(i *Interaction) *InteractionResponse
+type InteractionHandler func(i *discordgo.Interaction) *discordgo.InteractionResponse
 
 // InteractionServer is a standalone http.Handler that receives Discord
 // interactions over HTTP (webhook interactions mode). It verifies the
@@ -86,7 +87,7 @@ type InteractionServer struct {
 	// enables it; set it to false on the zero value to propagate panics.
 	RecoverPanics bool
 
-	// AutoDefer responds with InteractionResponseDeferredChannelMessageWithSource
+	// AutoDefer responds with discordgo.InteractionResponseDeferredChannelMessageWithSource
 	// when no handler is registered for an interaction or when a handler
 	// returns nil, enabling REST followups. Disabled (204 No Content) by default.
 	AutoDefer bool
@@ -128,29 +129,29 @@ func InteractionPublicKeyFromHex(hexKey string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(raw), nil
 }
 
-// OnApplicationCommand registers h for InteractionApplicationCommand
+// OnApplicationCommand registers h for discordgo.InteractionApplicationCommand
 // interactions (slash commands and context menu commands).
 func (is *InteractionServer) OnApplicationCommand(h InteractionHandler) *InteractionServer {
 	is.ApplicationCommandHandler = h
 	return is
 }
 
-// OnComponent registers h for InteractionMessageComponent interactions
+// OnComponent registers h for discordgo.InteractionMessageComponent interactions
 // (buttons and select menus).
 func (is *InteractionServer) OnComponent(h InteractionHandler) *InteractionServer {
 	is.MessageComponentHandler = h
 	return is
 }
 
-// OnAutocomplete registers h for InteractionApplicationCommandAutocomplete
+// OnAutocomplete registers h for discordgo.InteractionApplicationCommandAutocomplete
 // interactions. Autocomplete handlers must respond with
-// InteractionApplicationCommandAutocompleteResult.
+// discordgo.InteractionApplicationCommandAutocompleteResult.
 func (is *InteractionServer) OnAutocomplete(h InteractionHandler) *InteractionServer {
 	is.AutocompleteHandler = h
 	return is
 }
 
-// OnModalSubmit registers h for InteractionModalSubmit interactions.
+// OnModalSubmit registers h for discordgo.InteractionModalSubmit interactions.
 func (is *InteractionServer) OnModalSubmit(h InteractionHandler) *InteractionServer {
 	is.ModalSubmitHandler = h
 	return is
@@ -165,16 +166,16 @@ func (is *InteractionServer) OnFallback(h InteractionHandler) *InteractionServer
 
 // handlerFor returns the handler registered for the given interaction type,
 // falling back to FallbackHandler.
-func (is *InteractionServer) handlerFor(t InteractionType) InteractionHandler {
+func (is *InteractionServer) handlerFor(t discordgo.InteractionType) InteractionHandler {
 	var h InteractionHandler
 	switch t {
-	case InteractionApplicationCommand:
+	case discordgo.InteractionApplicationCommand:
 		h = is.ApplicationCommandHandler
-	case InteractionMessageComponent:
+	case discordgo.InteractionMessageComponent:
 		h = is.MessageComponentHandler
-	case InteractionApplicationCommandAutocomplete:
+	case discordgo.InteractionApplicationCommandAutocomplete:
 		h = is.AutocompleteHandler
-	case InteractionModalSubmit:
+	case discordgo.InteractionModalSubmit:
 		h = is.ModalSubmitHandler
 	}
 	if h == nil {
@@ -185,7 +186,7 @@ func (is *InteractionServer) handlerFor(t InteractionType) InteractionHandler {
 
 // ServeHTTP implements http.Handler. It verifies the Discord Ed25519 signature
 // headers, decodes the interaction, answers PING pings automatically and
-// writes the handler's InteractionResponse back as the HTTP response.
+// writes the handler's discordgo.InteractionResponse back as the HTTP response.
 //
 // Response status codes:
 //
@@ -205,7 +206,7 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(is.PublicKey) == 0 {
-		msglog(LogError, 2, "interaction server has no public key configured; refusing to serve interactions")
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "interaction server has no public key configured; refusing to serve interactions") }
 		http.Error(w, "interaction endpoint is not configured", http.StatusInternalServerError)
 		return
 	}
@@ -230,42 +231,42 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
 	}
 
-	if !VerifyInteraction(r, is.PublicKey) {
-		msglog(LogWarning, 2, "interaction request failed Ed25519 signature verification")
+	if !discordgo.VerifyInteraction(r, is.PublicKey) {
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "interaction request failed Ed25519 signature verification") }
 		http.Error(w, "invalid request signature", http.StatusUnauthorized)
 		return
 	}
 
 	if !is.timestampFresh(r) {
-		msglog(LogWarning, 2, "interaction request signature timestamp is stale")
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "interaction request signature timestamp is stale") }
 		http.Error(w, "invalid request signature timestamp", http.StatusUnauthorized)
 		return
 	}
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		msglog(LogError, 2, "failed to read interaction request body: %v", err)
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to read interaction request body: %v", err) }
 		http.Error(w, "unable to read request body", http.StatusBadRequest)
 		return
 	}
 
-	var i Interaction
-	if err = unmarshal(body, &i); err != nil {
-		msglog(LogWarning, 2, "failed to decode interaction payload: %v", err)
+	var i discordgo.Interaction
+	if err = discordgo.Unmarshal(body, &i); err != nil {
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "failed to decode interaction payload: %v", err) }
 		http.Error(w, "invalid interaction payload", http.StatusBadRequest)
 		return
 	}
 
 	// Discord requires an immediate PONG for the PING handshake used when
 	// registering the endpoint in the developer portal.
-	if i.Type == InteractionPing {
-		is.writeResponse(w, &InteractionResponse{Type: InteractionResponsePong})
+	if i.Type == discordgo.InteractionPing {
+		is.writeResponse(w, &discordgo.InteractionResponse{Type: discordgo.InteractionResponsePong})
 		return
 	}
 
 	handler := is.handlerFor(i.Type)
 	if handler == nil {
-		msglog(LogInformational, 2, "no handler registered for interaction type %s", i.Type)
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogInformational, 2, "no handler registered for interaction type %s", i.Type) }
 		is.writeNoResponse(w)
 		return
 	}
@@ -273,7 +274,7 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if is.RecoverPanics {
 		defer func() {
 			if rec := recover(); rec != nil {
-				msglog(LogError, 2, "interaction handler panicked: %v", rec)
+				if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "interaction handler panicked: %v", rec) }
 				http.Error(w, "internal server error", http.StatusInternalServerError)
 			}
 		}()
@@ -311,7 +312,7 @@ func (is *InteractionServer) timestampFresh(r *http.Request) bool {
 // writeNoResponse writes the configured "no immediate response" answer.
 func (is *InteractionServer) writeNoResponse(w http.ResponseWriter) {
 	if is.AutoDefer {
-		is.writeResponse(w, &InteractionResponse{Type: InteractionResponseDeferredChannelMessageWithSource})
+		is.writeResponse(w, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -321,11 +322,11 @@ func (is *InteractionServer) writeNoResponse(w http.ResponseWriter) {
 // form-data when the response carries files. The multipart layout mirrors
 // Discord's webhook file upload format: one payload_json part plus one
 // files[N] part per file.
-func (is *InteractionServer) writeResponse(w http.ResponseWriter, resp *InteractionResponse) {
+func (is *InteractionServer) writeResponse(w http.ResponseWriter, resp *discordgo.InteractionResponse) {
 	if resp.Data != nil && len(resp.Data.Files) > 0 {
-		contentType, body, err := MultipartBodyWithJSON(resp, resp.Data.Files)
+		contentType, body, err := discordgo.MultipartBodyWithJSON(resp, resp.Data.Files)
 		if err != nil {
-			msglog(LogError, 2, "failed to encode multipart interaction response: %v", err)
+			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to encode multipart interaction response: %v", err) }
 			http.Error(w, "failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -335,9 +336,9 @@ func (is *InteractionServer) writeResponse(w http.ResponseWriter, resp *Interact
 		return
 	}
 
-	body, err := Marshal(resp)
+	body, err := discordgo.Marshal(resp)
 	if err != nil {
-		msglog(LogError, 2, "failed to encode interaction response: %v", err)
+		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to encode interaction response: %v", err) }
 		http.Error(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}

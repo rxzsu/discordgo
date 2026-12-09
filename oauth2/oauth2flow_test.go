@@ -1,6 +1,7 @@
-package discordgo
+package oauth2
 
 import (
+	"github.com/rxzsu/discordgo"
 	"context"
 	"encoding/json"
 	"errors"
@@ -723,7 +724,7 @@ func TestOAuth2TransportNoTokenSource(t *testing.T) {
 	}
 }
 
-// TestOAuth2AttachSession binds a TokenManager to a Session and checks
+// TestOAuth2AttachSession binds a TokenManager to a discordgo.Session and checks
 // that REST calls are authenticated with the user token and survive a 401
 // restart.
 func TestOAuth2AttachSession(t *testing.T) {
@@ -754,7 +755,7 @@ func TestOAuth2AttachSession(t *testing.T) {
 
 	u, err := s.User("@me")
 	if err != nil {
-		t.Fatalf("User(@me) failed: %v", err)
+		t.Fatalf("discordgo.User(@me) failed: %v", err)
 	}
 	if u.Username != "webuser" || u.ID != "100" {
 		t.Fatalf("unexpected user: %+v", u)
@@ -768,7 +769,7 @@ func TestOAuth2AttachSession(t *testing.T) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Session-bound OAuth2 REST helpers
+// discordgo.Session-bound OAuth2 REST helpers
 // ------------------------------------------------------------------------------------------------
 
 func TestSessionCurrentApplicationInfo(t *testing.T) {
@@ -806,7 +807,7 @@ func TestSessionOAuth2CurrentUserAndGuilds(t *testing.T) {
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`[{"id": "g1", "name": "Guild One", "owner": true}]`))
+			_, _ = w.Write([]byte(`[{"id": "g1", "name": "discordgo.Guild One", "owner": true}]`))
 		case r.Method == http.MethodGet && r.URL.Path == "/users/@me/connections":
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`[{"id": "c1", "name": "twitch", "type": "twitch"}]`))
@@ -862,15 +863,19 @@ func TestSessionOAuth2CurrentUserGuildJoin(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"id": "g1", "name": "Guild One"}`))
+		_, _ = w.Write([]byte(`{"id": "g1", "name": "discordgo.Guild One"}`))
 	}))
 	defer cleanup()
 
-	g, err := s.OAuth2CurrentUserGuildJoin("user-tok", "g1", &GuildMemberAddParams{Nick: "joinee"})
+	g, err := s.OAuth2CurrentUserGuildJoin("user-tok", "g1", &discordgo.GuildMemberAddParams{Nick: "joinee"})
 	if err != nil {
 		t.Fatalf("OAuth2CurrentUserGuildJoin: %v", err)
 	}
-	if g.ID != "g1" || g.Name != "Guild One" {
+	if g.ID != "g1" || g.Name != "discordgo.Guild One" {
 		t.Fatalf("unexpected guild: %+v", g)
 	}
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) { t.Helper(); srv := httptest.NewServer(h); s, err := discordgo.New("Bot test"); if err != nil { srv.Close(); t.Fatal(err) }; base := srv.Client().Transport; if base == nil { base = http.DefaultTransport }; targetHost := strings.TrimPrefix(srv.URL, "http://"); s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { clone := r.Clone(r.Context()); clone.URL.Scheme = "http"; clone.URL.Host = targetHost; clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion); return base.RoundTrip(clone) })}; return s, srv.Close }

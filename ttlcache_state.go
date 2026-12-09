@@ -220,7 +220,7 @@ func (c *CachedSession) InvalidateMember(guildID, userID string) {
 // the given guild. It scans the member cache and its active loads.
 func (c *CachedSession) InvalidateGuild(guildID string) {
 	if c.members != nil {
-		c.members.deleteMatching(func(key memberCacheKey) bool {
+		c.members.DeleteMatching(func(key memberCacheKey) bool {
 			return key.GuildID == guildID
 		})
 	}

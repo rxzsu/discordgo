@@ -7,6 +7,7 @@ import (
 	"os/signal"
 
 	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/builders"
 )
 
 const (
@@ -50,13 +51,13 @@ func main() {
 }
 
 func sendSurvey(s *discordgo.Session, channel string) (*discordgo.Message, error) {
-	panel := discordgo.NewContainer().
-		AddComponent(discordgo.NewTextDisplay("## What should we cover next?")).
-		AddComponent(discordgo.NewRow().
-			AddButton(discordgo.NewPrimaryButton("Choose a topic", openSurvey)).
+	panel := builders.NewContainer().
+		AddComponent(builders.NewTextDisplay("## What should we cover next?")).
+		AddComponent(builders.NewRow().
+			AddButton(builders.NewPrimaryButton("Choose a topic", openSurvey)).
 			Build()).
 		Build()
-	return discordgo.NewMessage().ComponentsV2().AddComponent(panel).Send(s, channel)
+	return builders.NewMessage().ComponentsV2().AddComponent(panel).Send(s, channel)
 }
 
 func handleSurvey(s *discordgo.Session, i *discordgo.Interaction) error {
@@ -65,11 +66,11 @@ func handleSurvey(s *discordgo.Session, i *discordgo.Interaction) error {
 		if i.MessageComponentData().CustomID != openSurvey {
 			return nil
 		}
-		topics := discordgo.NewRadioGroup(topicField).Required(true).
+		topics := builders.NewRadioGroup(topicField).Required(true).
 			AddOption(discordgo.ModalChoice{Label: "Gateway", Value: "gateway"}).
 			AddOption(discordgo.ModalChoice{Label: "Components", Value: "components"})
-		modal := discordgo.NewModal(submitSurvey, "Choose a topic").
-			AddLabel(discordgo.NewLabel("Topic").RadioGroup(topics))
+		modal := builders.NewModal(submitSurvey, "Choose a topic").
+			AddLabel(builders.NewLabel("Topic").RadioGroup(topics))
 		return s.ReplyModal(i, modal)
 	case discordgo.InteractionModalSubmit:
 		data := i.ModalSubmitData()
@@ -83,7 +84,7 @@ func handleSurvey(s *discordgo.Session, i *discordgo.Interaction) error {
 		if err := s.ReplyDeferredEphemeral(i); err != nil {
 			return err
 		}
-		components := []discordgo.MessageComponent{discordgo.NewTextDisplay("Thanks! You selected **" + topic + "**.")}
+		components := []discordgo.MessageComponent{builders.NewTextDisplay("Thanks! You selected **" + topic + "**.")}
 		_, err := s.InteractionResponseEdit(i, &discordgo.WebhookEdit{
 			Flags:      discordgo.MessageFlagsIsComponentsV2,
 			Components: &components,

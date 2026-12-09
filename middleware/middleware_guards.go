@@ -1,4 +1,4 @@
-package discordgo
+package middleware
 
 // Builtin middlewares for typed event handlers: panic recovery, logging,
 // scope filtering, deduplication and per-key rate limiting. All of them are
@@ -6,6 +6,7 @@ package discordgo
 // caches mutex-guarded and purge lazily, so no janitor goroutine is needed.
 
 import (
+	"github.com/rxzsu/discordgo"
 	"fmt"
 	"runtime/debug"
 	"sync"
@@ -28,16 +29,16 @@ func RecoverTyped[E any]() TypedMiddleware[E] {
 // non-nil, receives the session, the event and the recovered value and takes
 // over the logging completely; when it is nil the panic is logged through
 // the session logger at LogError.
-func RecoverTypedWith[E any](reporter func(s *Session, e *E, recovered interface{})) TypedMiddleware[E] {
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+func RecoverTypedWith[E any](reporter func(s *discordgo.Session, e *E, recovered interface{})) TypedMiddleware[E] {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			defer func() {
 				if r := recover(); r != nil {
 					if reporter != nil {
 						reporter(s, e, r)
 						return
 					}
-					s.log(LogError, "panic recovered in typed %T handler: %v\n%s", *new(E), r, debug.Stack())
+					if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 0, "panic recovered in typed %T handler: %v\n%s", *new(E), r, debug.Stack()) }
 				}
 			}()
 			next(s, e)
@@ -74,16 +75,20 @@ func LogTypedWith[E any](cfg TypedLogConfig) TypedMiddleware[E] {
 		name = fmt.Sprintf("%T", *new(E))
 	}
 	slow := cfg.Slow
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			start := time.Now()
 			next(s, e)
 			d := time.Since(start)
 			switch {
 			case slow > 0 && d >= slow:
-				s.log(LogWarning, "typed handler %s (%T) took %s", name, *new(E), d)
+				if discordgo.Logger != nil {
+					discordgo.Logger(discordgo.LogWarning, 0, "typed handler %s (%T) took %s", name, *new(E), d)
+				}
 			default:
-				s.log(LogDebug, "typed handler %s (%T) took %s", name, *new(E), d)
+				if discordgo.Logger != nil {
+					discordgo.Logger(discordgo.LogDebug, 0, "typed handler %s (%T) took %s", name, *new(E), d)
+				}
 			}
 		}
 	}
@@ -96,9 +101,9 @@ func LogTypedWith[E any](cfg TypedLogConfig) TypedMiddleware[E] {
 // FilterTyped returns a middleware that only lets events through for which
 // pred reports true; everything else exits the chain early. A nil pred lets
 // everything through.
-func FilterTyped[E any](pred func(s *Session, e *E) bool) TypedMiddleware[E] {
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+func FilterTyped[E any](pred func(s *discordgo.Session, e *E) bool) TypedMiddleware[E] {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			if pred != nil && !pred(s, e) {
 				return
 			}
@@ -110,14 +115,14 @@ func FilterTyped[E any](pred func(s *Session, e *E) bool) TypedMiddleware[E] {
 // FilterEq returns a middleware that only lets events through whose value,
 // extracted by get, equals want. A nil get drops everything.
 func FilterEq[E any](get func(*E) string, want string) TypedMiddleware[E] {
-	return FilterTyped[E](func(_ *Session, e *E) bool {
+	return FilterTyped[E](func(_ *discordgo.Session, e *E) bool {
 		return get != nil && get(e) == want
 	})
 }
 
 // FilterOneOf is FilterEq matching any value of want.
 func FilterOneOf[E any](get func(*E) string, want ...string) TypedMiddleware[E] {
-	return FilterTyped[E](func(_ *Session, e *E) bool {
+	return FilterTyped[E](func(_ *discordgo.Session, e *E) bool {
 		if get == nil {
 			return false
 		}
@@ -136,10 +141,10 @@ func FilterOneOf[E any](get func(*E) string, want ...string) TypedMiddleware[E] 
 // middleware by probing whether next got called, so it is intended for pure
 // filters (not for middlewares with side effects).
 func FilterNot[E any](mw TypedMiddleware[E]) TypedMiddleware[E] {
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			called := false
-			wrapped := mw(func(*Session, *E) { called = true })
+			wrapped := mw(func(*discordgo.Session, *E) { called = true })
 			wrapped(s, e)
 			if !called {
 				next(s, e)
@@ -170,9 +175,9 @@ func (f ScopeFilter) matches(guildID, channelID, authorID string) bool {
 	return true
 }
 
-// messageScope extracts (guildID, channelID, authorID) from a Message with
-// nil safety; MessageDelete carries a partial Message with a nil Author.
-func messageScope(m *Message) (guildID, channelID, authorID string) {
+// messageScope extracts (guildID, channelID, authorID) from a discordgo.Message with
+// nil safety; discordgo.MessageDelete carries a partial discordgo.Message with a nil Author.
+func messageScope(m *discordgo.Message) (guildID, channelID, authorID string) {
 	if m == nil {
 		return "", "", ""
 	}
@@ -182,10 +187,10 @@ func messageScope(m *Message) (guildID, channelID, authorID string) {
 	return m.GuildID, m.ChannelID, authorID
 }
 
-// FilterMessageEvents filters any event through a *Message accessor. Events
+// FilterMessageEvents filters any event through a *discordgo.Message accessor. Events
 // with missing fields are dropped when the corresponding scope is set.
-func FilterMessageEvents[E any](f ScopeFilter, get func(*E) *Message) TypedMiddleware[E] {
-	return FilterTyped[E](func(_ *Session, e *E) bool {
+func FilterMessageEvents[E any](f ScopeFilter, get func(*E) *discordgo.Message) TypedMiddleware[E] {
+	return FilterTyped[E](func(_ *discordgo.Session, e *E) bool {
 		if e == nil {
 			return false
 		}
@@ -194,27 +199,27 @@ func FilterMessageEvents[E any](f ScopeFilter, get func(*E) *Message) TypedMiddl
 	})
 }
 
-// FilterMessageCreateEvents filters MessageCreate events by scope.
-func FilterMessageCreateEvents(f ScopeFilter) TypedMiddleware[MessageCreate] {
-	return FilterMessageEvents[MessageCreate](f, func(e *MessageCreate) *Message { return e.Message })
+// FilterMessageCreateEvents filters discordgo.MessageCreate events by scope.
+func FilterMessageCreateEvents(f ScopeFilter) TypedMiddleware[discordgo.MessageCreate] {
+	return FilterMessageEvents[discordgo.MessageCreate](f, func(e *discordgo.MessageCreate) *discordgo.Message { return e.Message })
 }
 
-// FilterMessageUpdateEvents filters MessageUpdate events by scope.
-func FilterMessageUpdateEvents(f ScopeFilter) TypedMiddleware[MessageUpdate] {
-	return FilterMessageEvents[MessageUpdate](f, func(e *MessageUpdate) *Message { return e.Message })
+// FilterMessageUpdateEvents filters discordgo.MessageUpdate events by scope.
+func FilterMessageUpdateEvents(f ScopeFilter) TypedMiddleware[discordgo.MessageUpdate] {
+	return FilterMessageEvents[discordgo.MessageUpdate](f, func(e *discordgo.MessageUpdate) *discordgo.Message { return e.Message })
 }
 
-// FilterMessageDeleteEvents filters MessageDelete events by scope. Deleted
+// FilterMessageDeleteEvents filters discordgo.MessageDelete events by scope. Deleted
 // messages carry no author, so AuthorID matching applies to nothing here.
-func FilterMessageDeleteEvents(f ScopeFilter) TypedMiddleware[MessageDelete] {
-	return FilterMessageEvents[MessageDelete](f, func(e *MessageDelete) *Message { return e.Message })
+func FilterMessageDeleteEvents(f ScopeFilter) TypedMiddleware[discordgo.MessageDelete] {
+	return FilterMessageEvents[discordgo.MessageDelete](f, func(e *discordgo.MessageDelete) *discordgo.Message { return e.Message })
 }
 
-// FilterInteractionEvents filters InteractionCreate events by scope; the
+// FilterInteractionEvents filters discordgo.InteractionCreate events by scope; the
 // author field matches the invoking user (the guild member's user, or the
-// User field for DM interactions).
-func FilterInteractionEvents(f ScopeFilter) TypedMiddleware[InteractionCreate] {
-	return FilterTyped[InteractionCreate](func(_ *Session, e *InteractionCreate) bool {
+// discordgo.User field for DM interactions).
+func FilterInteractionEvents(f ScopeFilter) TypedMiddleware[discordgo.InteractionCreate] {
+	return FilterTyped[discordgo.InteractionCreate](func(_ *discordgo.Session, e *discordgo.InteractionCreate) bool {
 		if e == nil || e.Interaction == nil {
 			return false
 		}
@@ -245,11 +250,11 @@ const dedupMaxEntries = 8192
 // use.
 func DedupTyped[E any](key func(*E) string, ttl time.Duration) TypedMiddleware[E] {
 	if key == nil || ttl <= 0 {
-		return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] { return next }
+		return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] { return next }
 	}
 	c := &dedupCache{seen: make(map[string]time.Time), ttl: ttl}
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			if c.allow(key(e), time.Now()) {
 				next(s, e)
 			}
@@ -313,7 +318,7 @@ type ThrottleConfig[E any] struct {
 	Burst int
 	// OnDrop, when set, is called for dropped events instead of the rest
 	// of the chain.
-	OnDrop func(s *Session, e *E)
+	OnDrop func(s *discordgo.Session, e *E)
 }
 
 // ThrottleTyped returns an anti-flood middleware holding a token bucket per
@@ -324,7 +329,7 @@ type ThrottleConfig[E any] struct {
 // for concurrent use.
 func ThrottleTyped[E any](key func(*E) string, cfg ThrottleConfig[E]) TypedMiddleware[E] {
 	if key == nil || cfg.Events <= 0 || cfg.Per <= 0 {
-		return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] { return next }
+		return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] { return next }
 	}
 	burst := cfg.Burst
 	if burst <= 0 {
@@ -336,8 +341,8 @@ func ThrottleTyped[E any](key func(*E) string, cfg ThrottleConfig[E]) TypedMiddl
 		rate:    float64(cfg.Events) / cfg.Per.Seconds(),
 		buckets: make(map[string]*throttleBucket),
 	}
-	return func(next TypedHandlerFunc[E]) TypedHandlerFunc[E] {
-		return func(s *Session, e *E) {
+	return func(next discordgo.TypedHandlerFunc[E]) discordgo.TypedHandlerFunc[E] {
+		return func(s *discordgo.Session, e *E) {
 			if l.allow(key(e), time.Now()) {
 				next(s, e)
 				return

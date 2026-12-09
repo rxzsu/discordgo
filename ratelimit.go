@@ -2,6 +2,7 @@ package discordgo
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
 	"math"
 	"net/http"
@@ -62,17 +63,23 @@ func NewRatelimiter() *RateLimiter {
 
 // shardFor returns the shard responsible for a bucket key.
 func (r *RateLimiter) shardFor(key string) *rateLimitShard {
-	// Discord bucket keys share a long fixed URL prefix; hashing the tail
-	// (up to 16 bytes) distributes shards evenly without scanning the prefix.
-	start := 0
-	if len(key) > 16 {
-		start = len(key) - 16
+	// Discord bucket keys share a long fixed URL prefix; mixing the last 16
+	// bytes (two 8-byte loads) distributes shards evenly in a few instructions.
+	n := len(key)
+	var v uint64
+	if n >= 16 {
+		v = binary.LittleEndian.Uint64([]byte(key[n-16:n-8])) ^ binary.LittleEndian.Uint64([]byte(key[n-8:]))
+	} else if n >= 8 {
+		v = binary.LittleEndian.Uint64([]byte(key[n-8:]))
+	} else {
+		for i := 0; i < n; i++ {
+			v = (v << 8) | uint64(key[i])
+		}
 	}
-	h := uint32(len(key))
-	for i := start; i < len(key); i++ {
-		h = h*31 + uint32(key[i])
-	}
-	return &r.shards[h&(rateLimitShards-1)]
+	v ^= uint64(n)
+	v *= 0x9e3779b97f4a7c15
+	v ^= v >> 32
+	return &r.shards[v&(rateLimitShards-1)]
 }
 
 // GetBucket retrieves or creates a bucket

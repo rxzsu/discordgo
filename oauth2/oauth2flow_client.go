@@ -17,9 +17,10 @@
 //
 // Everything here builds only on the public surface of the package.
 
-package discordgo
+package oauth2
 
 import (
+	"github.com/rxzsu/discordgo"
 	"context"
 	"encoding/json"
 	"errors"
@@ -443,7 +444,7 @@ func (tm *TokenManager) HTTPClient(base *http.Client) *http.Client {
 // token instead of the session's bot token. The session's token is cleared
 // (its request builder would otherwise stamp a stale Authorization header)
 // and its HTTP client is wrapped with OAuth2Transport.
-func (tm *TokenManager) AttachSession(s *Session) {
+func (tm *TokenManager) AttachSession(s *discordgo.Session) {
 	if s == nil {
 		return
 	}

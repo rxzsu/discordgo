@@ -1,19 +1,22 @@
-package discordgo
+package builders
 
-import "slices"
+import (
+	"slices"
+	"github.com/rxzsu/discordgo"
+)
 
 // RadioGroupBuilder constructs a modal radio group.
 type RadioGroupBuilder struct {
-	group RadioGroup
+	group discordgo.RadioGroup
 }
 
 // NewRadioGroup starts a group with the given input ID.
 func NewRadioGroup(customID string) *RadioGroupBuilder {
-	return &RadioGroupBuilder{group: RadioGroup{CustomID: customID}}
+	return &RadioGroupBuilder{group: discordgo.RadioGroup{CustomID: customID}}
 }
 
 // AddOption appends an available choice.
-func (b *RadioGroupBuilder) AddOption(option ModalChoice) *RadioGroupBuilder {
+func (b *RadioGroupBuilder) AddOption(option discordgo.ModalChoice) *RadioGroupBuilder {
 	b.group.Options = append(b.group.Options, option)
 	return b
 }
@@ -25,7 +28,7 @@ func (b *RadioGroupBuilder) Required(required bool) *RadioGroupBuilder {
 }
 
 // Build returns the constructed modal component.
-func (b *RadioGroupBuilder) Build() RadioGroup {
+func (b *RadioGroupBuilder) Build() discordgo.RadioGroup {
 	group := b.group
 	group.Options = slices.Clone(group.Options)
 	return group
@@ -33,16 +36,16 @@ func (b *RadioGroupBuilder) Build() RadioGroup {
 
 // CheckboxGroupBuilder constructs a modal checkbox group.
 type CheckboxGroupBuilder struct {
-	group CheckboxGroup
+	group discordgo.CheckboxGroup
 }
 
 // NewCheckboxGroup starts a group with the given input ID.
 func NewCheckboxGroup(customID string) *CheckboxGroupBuilder {
-	return &CheckboxGroupBuilder{group: CheckboxGroup{CustomID: customID}}
+	return &CheckboxGroupBuilder{group: discordgo.CheckboxGroup{CustomID: customID}}
 }
 
 // AddOption appends an available choice.
-func (b *CheckboxGroupBuilder) AddOption(option ModalChoice) *CheckboxGroupBuilder {
+func (b *CheckboxGroupBuilder) AddOption(option discordgo.ModalChoice) *CheckboxGroupBuilder {
 	b.group.Options = append(b.group.Options, option)
 	return b
 }
@@ -66,7 +69,7 @@ func (b *CheckboxGroupBuilder) MaxValues(max int) *CheckboxGroupBuilder {
 }
 
 // Build returns the constructed modal component.
-func (b *CheckboxGroupBuilder) Build() CheckboxGroup {
+func (b *CheckboxGroupBuilder) Build() discordgo.CheckboxGroup {
 	group := b.group
 	group.Options = slices.Clone(group.Options)
 	return group
@@ -74,12 +77,12 @@ func (b *CheckboxGroupBuilder) Build() CheckboxGroup {
 
 // CheckboxBuilder constructs a modal checkbox.
 type CheckboxBuilder struct {
-	checkbox Checkbox
+	checkbox discordgo.Checkbox
 }
 
 // NewCheckbox starts a checkbox with the given input ID.
 func NewCheckbox(customID string) *CheckboxBuilder {
-	return &CheckboxBuilder{checkbox: Checkbox{CustomID: customID}}
+	return &CheckboxBuilder{checkbox: discordgo.Checkbox{CustomID: customID}}
 }
 
 // Default sets whether the checkbox starts checked.
@@ -89,6 +92,6 @@ func (b *CheckboxBuilder) Default(checked bool) *CheckboxBuilder {
 }
 
 // Build returns the constructed modal component.
-func (b *CheckboxBuilder) Build() Checkbox {
+func (b *CheckboxBuilder) Build() discordgo.Checkbox {
 	return b.checkbox
 }

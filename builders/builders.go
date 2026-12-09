@@ -1,16 +1,17 @@
-package discordgo
+package builders
 
 import (
+	"github.com/rxzsu/discordgo"
 	"io"
 	"time"
 )
 
 // Fluent builders for message payloads and embeds. They construct the
-// existing library structs (MessageSend, MessageEmbed) and introduce no new
+// existing library structs (discordgo.MessageSend, discordgo.MessageEmbed) and introduce no new
 // wire types: Build() results are passed straight into the regular REST
 // functions (ChannelMessageSendComplex, InteractionRespond, ...).
 
-// EmbedBuilder fluently constructs a *MessageEmbed. Example:
+// EmbedBuilder fluently constructs a *discordgo.MessageEmbed. Example:
 //
 //	embed := discordgo.NewEmbed().
 //		Title("Release notes").
@@ -19,7 +20,7 @@ import (
 //		Field("Highlights", "- typed handlers\n- builders", false).
 //		Build()
 type EmbedBuilder struct {
-	embed MessageEmbed
+	embed discordgo.MessageEmbed
 }
 
 // NewEmbed returns an empty EmbedBuilder.
@@ -61,48 +62,48 @@ func (b *EmbedBuilder) Timestamp(t time.Time) *EmbedBuilder {
 
 // Author sets the embed author.
 func (b *EmbedBuilder) Author(name, iconURL, url string) *EmbedBuilder {
-	b.embed.Author = &MessageEmbedAuthor{Name: name, IconURL: iconURL, URL: url}
+	b.embed.Author = &discordgo.MessageEmbedAuthor{Name: name, IconURL: iconURL, URL: url}
 	return b
 }
 
 // Footer sets the embed footer.
 func (b *EmbedBuilder) Footer(text, iconURL string) *EmbedBuilder {
-	b.embed.Footer = &MessageEmbedFooter{Text: text, IconURL: iconURL}
+	b.embed.Footer = &discordgo.MessageEmbedFooter{Text: text, IconURL: iconURL}
 	return b
 }
 
 // Image sets the large image of the embed.
 func (b *EmbedBuilder) Image(url string) *EmbedBuilder {
-	b.embed.Image = &MessageEmbedImage{URL: url}
+	b.embed.Image = &discordgo.MessageEmbedImage{URL: url}
 	return b
 }
 
-// Thumbnail sets the small thumbnail image of the embed.
+// discordgo.Thumbnail sets the small thumbnail image of the embed.
 func (b *EmbedBuilder) Thumbnail(url string) *EmbedBuilder {
-	b.embed.Thumbnail = &MessageEmbedThumbnail{URL: url}
+	b.embed.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: url}
 	return b
 }
 
 // Field appends a field; inline fields flow next to each other. Discord
 // allows at most 25 fields per embed.
 func (b *EmbedBuilder) Field(name, value string, inline bool) *EmbedBuilder {
-	b.embed.Fields = append(b.embed.Fields, &MessageEmbedField{Name: name, Value: value, Inline: inline})
+	b.embed.Fields = append(b.embed.Fields, &discordgo.MessageEmbedField{Name: name, Value: value, Inline: inline})
 	return b
 }
 
 // Fields appends pre-built fields.
-func (b *EmbedBuilder) Fields(fields ...*MessageEmbedField) *EmbedBuilder {
+func (b *EmbedBuilder) Fields(fields ...*discordgo.MessageEmbedField) *EmbedBuilder {
 	b.embed.Fields = append(b.embed.Fields, fields...)
 	return b
 }
 
 // Build returns the constructed embed. The builder remains reusable.
-func (b *EmbedBuilder) Build() *MessageEmbed {
+func (b *EmbedBuilder) Build() *discordgo.MessageEmbed {
 	embed := b.embed
 	return &embed
 }
 
-// MessageBuilder fluently constructs a *MessageSend for
+// MessageBuilder fluently constructs a *discordgo.MessageSend for
 // ChannelMessageSendComplex (and, via Build(), for any other API taking
 // message content). Example:
 //
@@ -113,7 +114,7 @@ func (b *EmbedBuilder) Build() *MessageEmbed {
 //			AddButton(discordgo.NewPrimaryButton("docs", "open-docs"))).
 //		Send(s, channelID)
 type MessageBuilder struct {
-	send         MessageSend
+	send         discordgo.MessageSend
 	componentsV2 bool
 }
 
@@ -129,20 +130,20 @@ func (b *MessageBuilder) Content(content string) *MessageBuilder {
 }
 
 // Embed sets a single embed, replacing any previously added ones.
-func (b *MessageBuilder) Embed(embed *MessageEmbed) *MessageBuilder {
-	b.send.Embeds = []*MessageEmbed{embed}
+func (b *MessageBuilder) Embed(embed *discordgo.MessageEmbed) *MessageBuilder {
+	b.send.Embeds = []*discordgo.MessageEmbed{embed}
 	return b
 }
 
 // Embeds sets the embeds of the message, replacing any previously added
 // ones. Discord allows at most 10 embeds per message.
-func (b *MessageBuilder) Embeds(embeds []*MessageEmbed) *MessageBuilder {
+func (b *MessageBuilder) Embeds(embeds []*discordgo.MessageEmbed) *MessageBuilder {
 	b.send.Embeds = embeds
 	return b
 }
 
 // AddEmbed appends one embed.
-func (b *MessageBuilder) AddEmbed(embed *MessageEmbed) *MessageBuilder {
+func (b *MessageBuilder) AddEmbed(embed *discordgo.MessageEmbed) *MessageBuilder {
 	b.send.Embeds = append(b.send.Embeds, embed)
 	return b
 }
@@ -155,14 +156,14 @@ func (b *MessageBuilder) AddRow(row *RowBuilder) *MessageBuilder {
 }
 
 // AddComponent appends a raw component (power users).
-func (b *MessageBuilder) AddComponent(component MessageComponent) *MessageBuilder {
+func (b *MessageBuilder) AddComponent(component discordgo.MessageComponent) *MessageBuilder {
 	b.send.Components = append(b.send.Components, component)
 	return b
 }
 
 // Components sets the components of the message, replacing any previously
 // added ones.
-func (b *MessageBuilder) Components(components []MessageComponent) *MessageBuilder {
+func (b *MessageBuilder) Components(components []discordgo.MessageComponent) *MessageBuilder {
 	b.send.Components = components
 	return b
 }
@@ -182,12 +183,12 @@ func (b *MessageBuilder) TTS(tts bool) *MessageBuilder {
 
 // AddFile appends a file attachment.
 func (b *MessageBuilder) AddFile(name string, reader io.Reader) *MessageBuilder {
-	b.send.Files = append(b.send.Files, &File{Name: name, Reader: reader})
+	b.send.Files = append(b.send.Files, &discordgo.File{Name: name, Reader: reader})
 	return b
 }
 
 // AllowedMentions restricts which mentions Discord will parse.
-func (b *MessageBuilder) AllowedMentions(allowed *MessageAllowedMentions) *MessageBuilder {
+func (b *MessageBuilder) AllowedMentions(allowed *discordgo.MessageAllowedMentions) *MessageBuilder {
 	b.send.AllowedMentions = allowed
 	return b
 }
@@ -196,8 +197,8 @@ func (b *MessageBuilder) AllowedMentions(allowed *MessageAllowedMentions) *Messa
 // channel. With the default reference type, sending fails if the referenced
 // message no longer exists.
 func (b *MessageBuilder) ReplyTo(channelID, messageID string) *MessageBuilder {
-	b.send.Reference = &MessageReference{
-		Type:      MessageReferenceTypeDefault,
+	b.send.Reference = &discordgo.MessageReference{
+		Type:      discordgo.MessageReferenceTypeDefault,
 		ChannelID: channelID,
 		MessageID: messageID,
 	}
@@ -211,7 +212,7 @@ func (b *MessageBuilder) StickerIDs(ids ...string) *MessageBuilder {
 }
 
 // Flags sets message flags (e.g. MessageFlagsSuppressEmbeds).
-func (b *MessageBuilder) Flags(flags MessageFlags) *MessageBuilder {
+func (b *MessageBuilder) Flags(flags discordgo.MessageFlags) *MessageBuilder {
 	b.send.Flags = flags
 	return b
 }
@@ -224,23 +225,23 @@ func (b *MessageBuilder) Nonce(nonce string, enforce bool) *MessageBuilder {
 	return b
 }
 
-// Poll attaches a poll.
-func (b *MessageBuilder) Poll(poll *Poll) *MessageBuilder {
+// discordgo.Poll attaches a poll.
+func (b *MessageBuilder) Poll(poll *discordgo.Poll) *MessageBuilder {
 	b.send.Poll = poll
 	return b
 }
 
-// Build returns the constructed MessageSend. The builder remains reusable.
-func (b *MessageBuilder) Build() *MessageSend {
+// Build returns the constructed discordgo.MessageSend. The builder remains reusable.
+func (b *MessageBuilder) Build() *discordgo.MessageSend {
 	send := b.send
 	if b.componentsV2 {
-		send.Flags |= MessageFlagsIsComponentsV2
+		send.Flags |= discordgo.MessageFlagsIsComponentsV2
 	}
 	return &send
 }
 
 // Send posts the built message to the given channel with
 // ChannelMessageSendComplex and returns the resulting message.
-func (b *MessageBuilder) Send(s *Session, channelID string, options ...RequestOption) (*Message, error) {
+func (b *MessageBuilder) Send(s *discordgo.Session, channelID string, options ...discordgo.RequestOption) (*discordgo.Message, error) {
 	return s.ChannelMessageSendComplex(channelID, b.Build(), options...)
 }

@@ -11,9 +11,10 @@
 // which only contains application CRUD, and only builds on the public
 // surface of the package.
 
-package discordgo
+package oauth2
 
 import (
+	"github.com/rxzsu/discordgo"
 	"context"
 	"encoding/json"
 	"errors"
@@ -49,9 +50,9 @@ type OAuth2Token struct {
 	// ExpiresIn when a token is received and persisted alongside the rest
 	// of the token so a reloaded token knows when it needs refreshing.
 	Expiry time.Time `json:"expiry,omitempty"`
-	// Webhook is returned by Discord only when the webhook.incoming scope
+	// discordgo.Webhook is returned by Discord only when the webhook.incoming scope
 	// is requested: it is the incoming webhook created for the app.
-	Webhook *Webhook `json:"webhook,omitempty"`
+	Webhook *discordgo.Webhook `json:"webhook,omitempty"`
 }
 
 // Expired reports whether the token has an Expiry in the past. Tokens
@@ -111,12 +112,12 @@ func (t *OAuth2Token) clone() *OAuth2Token {
 // custom API base propagates automatically.
 var (
 	// OAuth2DefaultAuthURL is the authorization page shown to the user.
-	OAuth2DefaultAuthURL = EndpointDiscord + "oauth2/authorize"
+	OAuth2DefaultAuthURL = discordgo.EndpointDiscord + "oauth2/authorize"
 	// OAuth2DefaultTokenURL is the token endpoint that exchanges codes and
 	// refresh tokens for access tokens.
-	OAuth2DefaultTokenURL = EndpointOAuth2 + "token"
+	OAuth2DefaultTokenURL = discordgo.EndpointOAuth2 + "token"
 	// OAuth2DefaultUserAgent is sent with token endpoint requests.
-	OAuth2DefaultUserAgent = "DiscordBot (https://github.com/rxzsu/discordgo, v" + VERSION + ")"
+	OAuth2DefaultUserAgent = "DiscordBot (https://github.com/rxzsu/discordgo, v" + discordgo.VERSION + ")"
 )
 
 // OAuth2ClientConfig describes one OAuth2 client: the application's
@@ -317,7 +318,7 @@ func (f *OAuth2Flow) tokenRequest(ctx context.Context, form url.Values) (*OAuth2
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", OAuth2DefaultUserAgent)
+	req.Header.Set("discordgo.User-Agent", OAuth2DefaultUserAgent)
 
 	resp, err := f.cfg.httpClient().Do(req)
 	if err != nil {

@@ -280,6 +280,11 @@ func (s *Session) handle(t string, i interface{}) {
 
 // Handles an event type by calling internal methods, firing handlers and firing the
 // interface{} event.
+// HandleEvent dispatches an event to registered handlers.
+func (s *Session) HandleEvent(t string, i interface{}) {
+	s.handleEvent(t, i)
+}
+
 func (s *Session) handleEvent(t string, i interface{}) {
 	s.handlersMu.RLock()
 	defer s.handlersMu.RUnlock()

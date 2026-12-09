@@ -1,6 +1,7 @@
-package discordgo
+package webhookserver
 
 import (
+	"github.com/rxzsu/discordgo"
 	"bytes"
 	"crypto/ed25519"
 	"encoding/hex"
@@ -66,9 +67,9 @@ func nowTimestamp() string {
 }
 
 // decodeInteractionResponse decodes a JSON interaction response body.
-func decodeInteractionResponse(t *testing.T, rec *httptest.ResponseRecorder) *InteractionResponse {
+func decodeInteractionResponse(t *testing.T, rec *httptest.ResponseRecorder) *discordgo.InteractionResponse {
 	t.Helper()
-	var resp InteractionResponse
+	var resp discordgo.InteractionResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("failed to decode response body %q: %v", rec.Body.String(), err)
 	}
@@ -111,9 +112,9 @@ func TestInteractionServerPing(t *testing.T) {
 	is := NewInteractionServer(interactionTestPubKey)
 
 	var commandCalled bool
-	is.OnApplicationCommand(func(i *Interaction) *InteractionResponse {
+	is.OnApplicationCommand(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 		commandCalled = true
-		return &InteractionResponse{Type: InteractionResponsePong}
+		return &discordgo.InteractionResponse{Type: discordgo.InteractionResponsePong}
 	})
 
 	rec := httptest.NewRecorder()
@@ -126,7 +127,7 @@ func TestInteractionServerPing(t *testing.T) {
 		t.Fatalf("expected application/json content type, got %q", ct)
 	}
 	resp := decodeInteractionResponse(t, rec)
-	if resp.Type != InteractionResponsePong {
+	if resp.Type != discordgo.InteractionResponsePong {
 		t.Fatalf("expected PONG response, got type %d", resp.Type)
 	}
 	if commandCalled {
@@ -262,97 +263,97 @@ func TestInteractionServerDispatch(t *testing.T) {
 		name     string
 		body     []byte
 		register func(*InteractionServer) *bool
-		wantType InteractionResponseType
+		wantType discordgo.InteractionResponseType
 	}{
 		{
 			name: "application command",
 			body: slashBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnApplicationCommand(func(i *Interaction) *InteractionResponse {
+				is.OnApplicationCommand(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					if i.Type != InteractionApplicationCommand {
+					if i.Type != discordgo.InteractionApplicationCommand {
 						t.Errorf("expected command interaction, got %s", i.Type)
 					}
-					if data, ok := i.Data.(ApplicationCommandInteractionData); !ok || data.Name != "ping" {
+					if data, ok := i.Data.(discordgo.ApplicationCommandInteractionData); !ok || data.Name != "ping" {
 						t.Errorf("expected command data name %q, got %#v", "ping", i.Data)
 					}
-					return &InteractionResponse{
-						Type: InteractionResponseChannelMessageWithSource,
-						Data: &InteractionResponseData{Content: "pong"},
+					return &discordgo.InteractionResponse{
+						Type: discordgo.InteractionResponseChannelMessageWithSource,
+						Data: &discordgo.InteractionResponseData{Content: "pong"},
 					}
 				})
 				return &called
 			},
-			wantType: InteractionResponseChannelMessageWithSource,
+			wantType: discordgo.InteractionResponseChannelMessageWithSource,
 		},
 		{
 			name: "message component",
 			body: componentBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnComponent(func(i *Interaction) *InteractionResponse {
+				is.OnComponent(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					return &InteractionResponse{Type: InteractionResponseDeferredMessageUpdate}
+					return &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredMessageUpdate}
 				})
 				return &called
 			},
-			wantType: InteractionResponseDeferredMessageUpdate,
+			wantType: discordgo.InteractionResponseDeferredMessageUpdate,
 		},
 		{
 			name: "autocomplete",
 			body: autocompleteBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnAutocomplete(func(i *Interaction) *InteractionResponse {
+				is.OnAutocomplete(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					return &InteractionResponse{
-						Type: InteractionApplicationCommandAutocompleteResult,
-						Data: &InteractionResponseData{Choices: []*ApplicationCommandOptionChoice{{Name: "a", Value: "a"}}},
+					return &discordgo.InteractionResponse{
+						Type: discordgo.InteractionApplicationCommandAutocompleteResult,
+						Data: &discordgo.InteractionResponseData{Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "a", Value: "a"}}},
 					}
 				})
 				return &called
 			},
-			wantType: InteractionApplicationCommandAutocompleteResult,
+			wantType: discordgo.InteractionApplicationCommandAutocompleteResult,
 		},
 		{
 			name: "modal submit",
 			body: modalBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnModalSubmit(func(i *Interaction) *InteractionResponse {
+				is.OnModalSubmit(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					return &InteractionResponse{Type: InteractionResponseChannelMessageWithSource}
+					return &discordgo.InteractionResponse{Type: discordgo.InteractionResponseChannelMessageWithSource}
 				})
 				return &called
 			},
-			wantType: InteractionResponseChannelMessageWithSource,
+			wantType: discordgo.InteractionResponseChannelMessageWithSource,
 		},
 		{
 			name: "unknown type falls back",
 			body: unknownBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnFallback(func(i *Interaction) *InteractionResponse {
+				is.OnFallback(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					return &InteractionResponse{Type: InteractionResponseDeferredChannelMessageWithSource}
+					return &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
 				})
 				return &called
 			},
-			wantType: InteractionResponseDeferredChannelMessageWithSource,
+			wantType: discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		},
 		{
 			name: "nil dedicated handler falls back",
 			body: slashBody,
 			register: func(is *InteractionServer) *bool {
 				called := false
-				is.OnFallback(func(i *Interaction) *InteractionResponse {
+				is.OnFallback(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 					called = true
-					return &InteractionResponse{Type: InteractionResponseDeferredChannelMessageWithSource}
+					return &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredChannelMessageWithSource}
 				})
 				return &called
 			},
-			wantType: InteractionResponseDeferredChannelMessageWithSource,
+			wantType: discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		},
 	}
 
@@ -379,14 +380,14 @@ func TestInteractionServerDispatch(t *testing.T) {
 
 	t.Run("decoded interaction fields survive the round trip", func(t *testing.T) {
 		is := NewInteractionServer(interactionTestPubKey)
-		is.OnApplicationCommand(func(i *Interaction) *InteractionResponse {
+		is.OnApplicationCommand(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 			if i.ID != "10" || i.GuildID != "55" || i.ChannelID != "66" || i.Token != "token" {
 				t.Errorf("unexpected interaction fields: %#v", i)
 			}
 			if i.Member == nil || i.Member.User == nil || i.Member.User.Username != "tester" {
 				t.Errorf("expected member user to be decoded, got %#v", i.Member)
 			}
-			return &InteractionResponse{Type: InteractionResponseChannelMessageWithSource}
+			return &discordgo.InteractionResponse{Type: discordgo.InteractionResponseChannelMessageWithSource}
 		})
 
 		rec := httptest.NewRecorder()
@@ -405,7 +406,7 @@ func TestInteractionServerNoResponse(t *testing.T) {
 		autoDefer  bool
 		handler    InteractionHandler
 		wantStatus int
-		wantType   InteractionResponseType // 0 when a bare 204 is expected
+		wantType   discordgo.InteractionResponseType // 0 when a bare 204 is expected
 	}{
 		{
 			name:       "no handler, no auto defer",
@@ -418,20 +419,20 @@ func TestInteractionServerNoResponse(t *testing.T) {
 			autoDefer:  true,
 			handler:    nil,
 			wantStatus: http.StatusOK,
-			wantType:   InteractionResponseDeferredChannelMessageWithSource,
+			wantType:   discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		},
 		{
 			name:       "nil handler response, no auto defer",
 			autoDefer:  false,
-			handler:    func(*Interaction) *InteractionResponse { return nil },
+			handler:    func(*discordgo.Interaction) *discordgo.InteractionResponse { return nil },
 			wantStatus: http.StatusNoContent,
 		},
 		{
 			name:       "nil handler response, auto defer",
 			autoDefer:  true,
-			handler:    func(*Interaction) *InteractionResponse { return nil },
+			handler:    func(*discordgo.Interaction) *discordgo.InteractionResponse { return nil },
 			wantStatus: http.StatusOK,
-			wantType:   InteractionResponseDeferredChannelMessageWithSource,
+			wantType:   discordgo.InteractionResponseDeferredChannelMessageWithSource,
 		},
 	}
 
@@ -461,7 +462,7 @@ func TestInteractionServerNoResponse(t *testing.T) {
 
 func TestInteractionServerPanicRecovery(t *testing.T) {
 	ts := nowTimestamp()
-	panicking := func(*Interaction) *InteractionResponse { panic("boom") }
+	panicking := func(*discordgo.Interaction) *discordgo.InteractionResponse { panic("boom") }
 
 	t.Run("recovered", func(t *testing.T) {
 		is := NewInteractionServer(interactionTestPubKey)
@@ -571,12 +572,12 @@ func TestInteractionServerMultipartResponse(t *testing.T) {
 	ts := nowTimestamp()
 
 	is := NewInteractionServer(interactionTestPubKey)
-	is.OnApplicationCommand(func(i *Interaction) *InteractionResponse {
-		return &InteractionResponse{
-			Type: InteractionResponseChannelMessageWithSource,
-			Data: &InteractionResponseData{
+	is.OnApplicationCommand(func(i *discordgo.Interaction) *discordgo.InteractionResponse {
+		return &discordgo.InteractionResponse{
+			Type: discordgo.InteractionResponseChannelMessageWithSource,
+			Data: &discordgo.InteractionResponseData{
 				Content: "with file",
-				Files: []*File{{
+				Files: []*discordgo.File{{
 					Name:        "hello.txt",
 					ContentType: "text/plain",
 					Reader:      strings.NewReader("hello from the interaction server"),
@@ -617,11 +618,11 @@ func TestInteractionServerMultipartResponse(t *testing.T) {
 		}
 		switch p.FormName() {
 		case "payload_json":
-			var resp InteractionResponse
+			var resp discordgo.InteractionResponse
 			if err := json.Unmarshal(data, &resp); err != nil {
 				t.Fatalf("failed to decode payload_json: %v", err)
 			}
-			if resp.Type != InteractionResponseChannelMessageWithSource || resp.Data == nil || resp.Data.Content != "with file" {
+			if resp.Type != discordgo.InteractionResponseChannelMessageWithSource || resp.Data == nil || resp.Data.Content != "with file" {
 				t.Errorf("unexpected payload_json content: %#v", resp)
 			}
 			payloadJSON = string(data)
@@ -674,11 +675,11 @@ func TestInteractionServerServesThroughHTTPServer(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d", resp.StatusCode)
 	}
-	var got InteractionResponse
+	var got discordgo.InteractionResponse
 	if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
 		t.Fatalf("failed to decode response: %v", err)
 	}
-	if got.Type != InteractionResponsePong {
+	if got.Type != discordgo.InteractionResponsePong {
 		t.Fatalf("expected PONG, got type %d", got.Type)
 	}
 }
