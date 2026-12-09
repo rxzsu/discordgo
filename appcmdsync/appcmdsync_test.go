@@ -1,10 +1,14 @@
-package discordgo
+package appcmdsync
 
 import (
+	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/locales"
 	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"encoding/json"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,9 +16,9 @@ import (
 
 // syncTestCommand builds a chat (slash) command with the given name and
 // description.
-func syncTestCommand(name, description string) *ApplicationCommand {
-	return &ApplicationCommand{
-		Type:        ChatApplicationCommand,
+func syncTestCommand(name, description string) *discordgo.ApplicationCommand {
+	return &discordgo.ApplicationCommand{
+		Type:        discordgo.ChatApplicationCommand,
 		Name:        name,
 		Description: description,
 	}
@@ -26,8 +30,8 @@ func TestApplicationCommandsEqual(t *testing.T) {
 
 	tests := []struct {
 		name string
-		a    *ApplicationCommand
-		b    *ApplicationCommand
+		a    *discordgo.ApplicationCommand
+		b    *discordgo.ApplicationCommand
 		want bool
 	}{
 		{
@@ -50,7 +54,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "server-assigned fields ignored",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
 				c.ID = "1001"
 				c.ApplicationID = "app1"
@@ -63,7 +67,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "unset type equals chat type",
-			a:    &ApplicationCommand{Name: "ping", Description: "d"},
+			a:    &discordgo.ApplicationCommand{Name: "ping", Description: "d"},
 			b:    syncTestCommand("ping", "d"),
 			want: true,
 		},
@@ -75,37 +79,37 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "command name case-sensitive for context menu commands",
-			a:    &ApplicationCommand{Type: UserApplicationCommand, Name: "My Cmd"},
-			b:    &ApplicationCommand{Type: UserApplicationCommand, Name: "my cmd"},
+			a:    &discordgo.ApplicationCommand{Type: discordgo.UserApplicationCommand, Name: "My Cmd"},
+			b:    &discordgo.ApplicationCommand{Type: discordgo.UserApplicationCommand, Name: "my cmd"},
 			want: false,
 		},
 		{
 			name: "nil options equal empty options",
 			a:    syncTestCommand("ping", "d"),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				c.Options = []*ApplicationCommandOption{}
+				c.Options = []*discordgo.ApplicationCommandOption{}
 				return c
 			}(),
 			want: true,
 		},
 		{
 			name: "option name case-insensitive for slash commands",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				c.Options = []*ApplicationCommandOption{{Type: ApplicationCommandOptionString, Name: "Target", Description: "t"}}
+				c.Options = []*discordgo.ApplicationCommandOption{{Type: discordgo.ApplicationCommandOptionString, Name: "Target", Description: "t"}}
 				return c
 			}(),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				c.Options = []*ApplicationCommandOption{{Type: ApplicationCommandOptionString, Name: "target", Description: "t"}}
+				c.Options = []*discordgo.ApplicationCommandOption{{Type: discordgo.ApplicationCommandOptionString, Name: "target", Description: "t"}}
 				return c
 			}(),
 			want: true,
 		},
 		{
 			name: "default_permission true equals nil",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
 				c.DefaultPermission = boolPtr(true)
 				return c
@@ -115,7 +119,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "default_permission false differs from nil",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
 				c.DefaultPermission = boolPtr(false)
 				return c
@@ -125,7 +129,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "zero default member permissions restrict access",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
 				c.DefaultMemberPermissions = int64Ptr(0)
 				return c
@@ -135,7 +139,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "nsfw false equals nil",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
 				c.NSFW = boolPtr(false)
 				return c
@@ -145,9 +149,9 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "empty name localizations equal nil",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				m := map[Locale]string{}
+				m := map[discordgo.Locale]string{}
 				c.NameLocalizations = &m
 				return c
 			}(),
@@ -162,14 +166,14 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "different option content",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				c.Options = []*ApplicationCommandOption{{Type: ApplicationCommandOptionString, Name: "t", Description: "a"}}
+				c.Options = []*discordgo.ApplicationCommandOption{{Type: discordgo.ApplicationCommandOptionString, Name: "t", Description: "a"}}
 				return c
 			}(),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				c.Options = []*ApplicationCommandOption{{Type: ApplicationCommandOptionString, Name: "t", Description: "b"}}
+				c.Options = []*discordgo.ApplicationCommandOption{{Type: discordgo.ApplicationCommandOptionString, Name: "t", Description: "b"}}
 				return c
 			}(),
 			want: false,
@@ -177,26 +181,26 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		{
 			name: "different command type",
 			a:    syncTestCommand("x", "d"),
-			b:    &ApplicationCommand{Type: MessageApplicationCommand, Name: "x"},
+			b:    &discordgo.ApplicationCommand{Type: discordgo.MessageApplicationCommand, Name: "x"},
 			want: false,
 		},
 		{
 			name: "choice value int equals float64",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("roll", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "side",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "six", Value: 6}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "six", Value: 6}},
 				}}
 				return c
 			}(),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("roll", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "side",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "six", Value: float64(6)}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "six", Value: float64(6)}},
 				}}
 				return c
 			}(),
@@ -207,21 +211,21 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "different choice value",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("roll", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "side",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "six", Value: "6"}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "six", Value: "6"}},
 				}}
 				return c
 			}(),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("roll", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "side",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "six", Value: "seven"}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "six", Value: "seven"}},
 				}}
 				return c
 			}(),
@@ -230,7 +234,7 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		{
 			name: "nil default_member_permissions vs non-zero",
 			a:    syncTestCommand("ban", "d"),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ban", "d")
 				c.DefaultMemberPermissions = int64Ptr(8)
 				return c
@@ -239,21 +243,21 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "case-only choice label change",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("drink", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "beverage",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "Tea", Value: "tea"}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "Tea", Value: "tea"}},
 				}}
 				return c
 			}(),
-			b: func() *ApplicationCommand {
+			b: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("drink", "d")
-				c.Options = []*ApplicationCommandOption{{
-					Type:    ApplicationCommandOptionString,
+				c.Options = []*discordgo.ApplicationCommandOption{{
+					Type:    discordgo.ApplicationCommandOptionString,
 					Name:    "beverage",
-					Choices: []*ApplicationCommandOptionChoice{{Name: "tea", Value: "tea"}},
+					Choices: []*discordgo.ApplicationCommandOptionChoice{{Name: "tea", Value: "tea"}},
 				}}
 				return c
 			}(),
@@ -261,9 +265,9 @@ func TestApplicationCommandsEqual(t *testing.T) {
 		},
 		{
 			name: "localizations kept when non-empty",
-			a: func() *ApplicationCommand {
+			a: func() *discordgo.ApplicationCommand {
 				c := syncTestCommand("ping", "d")
-				mm := map[Locale]string{German: "knopf"}
+				mm := map[discordgo.Locale]string{locales.German: "knopf"}
 				c.NameLocalizations = &mm
 				return c
 			}(),
@@ -323,14 +327,14 @@ func TestApplicationCommandContentHash(t *testing.T) {
 func TestCompareApplicationCommands(t *testing.T) {
 	tests := []struct {
 		name       string
-		registered []*ApplicationCommand
-		desired    []*ApplicationCommand
+		registered []*discordgo.ApplicationCommand
+		desired    []*discordgo.ApplicationCommand
 		check      func(t *testing.T, plan *ApplicationCommandSyncPlan)
 	}{
 		{
 			name:       "all new commands are creates",
 			registered: nil,
-			desired:    []*ApplicationCommand{syncTestCommand("a", "d"), syncTestCommand("b", "d")},
+			desired:    []*discordgo.ApplicationCommand{syncTestCommand("a", "d"), syncTestCommand("b", "d")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if len(plan.Creates) != 2 || len(plan.Updates) != 0 || len(plan.Deletes) != 0 || len(plan.Unchanged) != 0 {
 					t.Fatalf("unexpected plan: %#v", plan)
@@ -339,8 +343,8 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name:       "changed content is an update keeping the ID",
-			registered: []*ApplicationCommand{withSyncID(syncTestCommand("a", "old"), "1001")},
-			desired:    []*ApplicationCommand{syncTestCommand("a", "new")},
+			registered: []*discordgo.ApplicationCommand{withSyncID(syncTestCommand("a", "old"), "1001")},
+			desired:    []*discordgo.ApplicationCommand{syncTestCommand("a", "new")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if len(plan.Updates) != 1 {
 					t.Fatalf("expected exactly one update, got %#v", plan)
@@ -356,8 +360,8 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name:       "identical content is unchanged",
-			registered: []*ApplicationCommand{withSyncID(syncTestCommand("a", "same"), "1001")},
-			desired:    []*ApplicationCommand{syncTestCommand("a", "same")},
+			registered: []*discordgo.ApplicationCommand{withSyncID(syncTestCommand("a", "same"), "1001")},
+			desired:    []*discordgo.ApplicationCommand{syncTestCommand("a", "same")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if !plan.Empty() {
 					t.Fatalf("expected empty plan, got %#v", plan)
@@ -369,11 +373,11 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name: "registered commands missing from desired are deletes",
-			registered: []*ApplicationCommand{
+			registered: []*discordgo.ApplicationCommand{
 				withSyncID(syncTestCommand("a", "d"), "1001"),
 				withSyncID(syncTestCommand("stale", "d"), "1002"),
 			},
-			desired: []*ApplicationCommand{syncTestCommand("a", "d")},
+			desired: []*discordgo.ApplicationCommand{syncTestCommand("a", "d")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if len(plan.Deletes) != 1 || plan.Deletes[0].ID != "1002" {
 					t.Fatalf("expected delete of 1002, got %#v", plan.Deletes)
@@ -382,10 +386,10 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name: "rename is create plus delete",
-			registered: []*ApplicationCommand{
+			registered: []*discordgo.ApplicationCommand{
 				withSyncID(syncTestCommand("old-name", "d"), "1001"),
 			},
-			desired: []*ApplicationCommand{syncTestCommand("new-name", "d")},
+			desired: []*discordgo.ApplicationCommand{syncTestCommand("new-name", "d")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if len(plan.Creates) != 1 || plan.Creates[0].Name != "new-name" {
 					t.Errorf("expected create of new-name, got %#v", plan.Creates)
@@ -397,10 +401,10 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name: "slash command names match case-insensitively",
-			registered: []*ApplicationCommand{
+			registered: []*discordgo.ApplicationCommand{
 				withSyncID(syncTestCommand("Ping", "same"), "1001"),
 			},
-			desired: []*ApplicationCommand{syncTestCommand("ping", "same")},
+			desired: []*discordgo.ApplicationCommand{syncTestCommand("ping", "same")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if !plan.Empty() {
 					t.Fatalf("expected case-insensitive match to produce an empty plan, got %#v", plan)
@@ -409,10 +413,10 @@ func TestCompareApplicationCommands(t *testing.T) {
 		},
 		{
 			name: "different command types with the same name do not match",
-			registered: []*ApplicationCommand{
-				withSyncID(&ApplicationCommand{Type: UserApplicationCommand, Name: "x"}, "1001"),
+			registered: []*discordgo.ApplicationCommand{
+				withSyncID(&discordgo.ApplicationCommand{Type: discordgo.UserApplicationCommand, Name: "x"}, "1001"),
 			},
-			desired: []*ApplicationCommand{syncTestCommand("x", "d")},
+			desired: []*discordgo.ApplicationCommand{syncTestCommand("x", "d")},
 			check: func(t *testing.T, plan *ApplicationCommandSyncPlan) {
 				if len(plan.Creates) != 1 || len(plan.Deletes) != 1 {
 					t.Fatalf("expected create plus delete for type change, got %#v", plan)
@@ -432,14 +436,14 @@ func TestCompareApplicationCommands(t *testing.T) {
 	}
 
 	t.Run("nil entry in desired set", func(t *testing.T) {
-		_, err := CompareApplicationCommands(nil, []*ApplicationCommand{nil})
+		_, err := CompareApplicationCommands(nil, []*discordgo.ApplicationCommand{nil})
 		if !errors.Is(err, ErrApplicationCommandSyncNilCommand) {
 			t.Fatalf("expected ErrApplicationCommandSyncNilCommand, got %v", err)
 		}
 	})
 
 	t.Run("duplicate desired name", func(t *testing.T) {
-		_, err := CompareApplicationCommands(nil, []*ApplicationCommand{
+		_, err := CompareApplicationCommands(nil, []*discordgo.ApplicationCommand{
 			syncTestCommand("a", "one"),
 			syncTestCommand("a", "two"),
 		})
@@ -449,10 +453,10 @@ func TestCompareApplicationCommands(t *testing.T) {
 	})
 
 	t.Run("same name with different types is allowed", func(t *testing.T) {
-		plan, err := CompareApplicationCommands(nil, []*ApplicationCommand{
+		plan, err := CompareApplicationCommands(nil, []*discordgo.ApplicationCommand{
 			syncTestCommand("a", "one"),
-			{Type: UserApplicationCommand, Name: "a"},
-			{Type: MessageApplicationCommand, Name: "a"},
+			{Type: discordgo.UserApplicationCommand, Name: "a"},
+			{Type: discordgo.MessageApplicationCommand, Name: "a"},
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -463,21 +467,21 @@ func TestCompareApplicationCommands(t *testing.T) {
 	})
 }
 
-func withSyncID(cmd *ApplicationCommand, id string) *ApplicationCommand {
+func withSyncID(cmd *discordgo.ApplicationCommand, id string) *discordgo.ApplicationCommand {
 	cmd.ID = id
 	return cmd
 }
 
 // syncTestFixture serves a realistic registered-command list and returns the
 // desired set plus the expectations for a full sync.
-var syncFixtureRegistered = []*ApplicationCommand{
+var syncFixtureRegistered = []*discordgo.ApplicationCommand{
 	withSyncID(syncTestCommand("hello", "old desc"), "1001"),
 	withSyncID(syncTestCommand("bye", "same desc"), "1002"),
 	withSyncID(syncTestCommand("legacy", "legacy desc"), "1003"),
 }
 
-func syncFixtureDesired() []*ApplicationCommand {
-	return []*ApplicationCommand{
+func syncFixtureDesired() []*discordgo.ApplicationCommand {
+	return []*discordgo.ApplicationCommand{
 		syncTestCommand("hello", "new desc"), // update
 		syncTestCommand("bye", "same desc"),  // unchanged
 		syncTestCommand("wow", "brand new"),  // create
@@ -532,7 +536,7 @@ func TestApplicationCommandsSyncREST(t *testing.T) {
 	}))
 	defer cleanup()
 
-	report, err := s.ApplicationCommandsSync("app1", syncFixtureDesired(), &ApplicationCommandSyncOptions{DeleteRemoved: true})
+	report, err := ApplicationCommandsSync(s, "app1", syncFixtureDesired(), &ApplicationCommandSyncOptions{DeleteRemoved: true})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -620,7 +624,7 @@ func TestApplicationCommandsSyncDefaultMemberPermissions(t *testing.T) {
 
 			desired := syncTestCommand("ping", "d")
 			desired.DefaultMemberPermissions = tc.desired
-			report, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{desired}, nil)
+			report, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{desired}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -646,7 +650,7 @@ func TestApplicationCommandsSyncOptions(t *testing.T) {
 		defer cleanup()
 
 		// Desired matches "hello"/"bye" content so nothing but the plan is produced.
-		report, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{
+		report, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{
 			syncTestCommand("hello", "old desc"),
 			syncTestCommand("bye", "same desc"),
 		}, &ApplicationCommandSyncOptions{})
@@ -679,7 +683,7 @@ func TestApplicationCommandsSyncOptions(t *testing.T) {
 		}))
 		defer cleanup()
 
-		report, err := s.ApplicationCommandsSync("app1", syncFixtureDesired(), &ApplicationCommandSyncOptions{
+		report, err := ApplicationCommandsSync(s, "app1", syncFixtureDesired(), &ApplicationCommandSyncOptions{
 			DryRun:        true,
 			DeleteRemoved: true,
 		})
@@ -715,7 +719,7 @@ func TestApplicationCommandsSyncOptions(t *testing.T) {
 		}))
 		defer cleanup()
 
-		report, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{
+		report, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{
 			syncTestCommand("hello", "old desc"),
 			syncTestCommand("bye", "same desc"),
 			syncTestCommand("legacy", "legacy desc"),
@@ -758,7 +762,7 @@ func TestApplicationCommandsSyncOptions(t *testing.T) {
 		}))
 		defer cleanup()
 
-		report, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{syncTestCommand("guild-cmd", "d")}, &ApplicationCommandSyncOptions{GuildID: "55"})
+		report, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{syncTestCommand("guild-cmd", "d")}, &ApplicationCommandSyncOptions{GuildID: "55"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -781,7 +785,7 @@ func TestApplicationCommandsSyncErrors(t *testing.T) {
 		}))
 		defer cleanup()
 
-		_, err := s.ApplicationCommandsSync("", syncFixtureDesired(), nil)
+		_, err := ApplicationCommandsSync(s, "", syncFixtureDesired(), nil)
 		if !errors.Is(err, ErrApplicationCommandSyncMissingAppID) {
 			t.Fatalf("expected ErrApplicationCommandSyncMissingAppID, got %v", err)
 		}
@@ -794,7 +798,7 @@ func TestApplicationCommandsSyncErrors(t *testing.T) {
 		}))
 		defer cleanup()
 
-		_, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{nil}, nil)
+		_, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{nil}, nil)
 		if !errors.Is(err, ErrApplicationCommandSyncNilCommand) {
 			t.Fatalf("expected ErrApplicationCommandSyncNilCommand, got %v", err)
 		}
@@ -817,7 +821,7 @@ func TestApplicationCommandsSyncErrors(t *testing.T) {
 		}))
 		defer cleanup()
 
-		report, err := s.ApplicationCommandsSync("app1", []*ApplicationCommand{
+		report, err := ApplicationCommandsSync(s, "app1", []*discordgo.ApplicationCommand{
 			syncTestCommand("hello", "new"),
 			syncTestCommand("wow", "n"),
 		}, nil)
@@ -842,7 +846,7 @@ func TestApplicationCommandSnapshotSaveLoad(t *testing.T) {
 		ApplicationID: "app1",
 		GuildID:       "55",
 		FetchedAt:     fetched,
-		Commands: []*ApplicationCommand{
+		Commands: []*discordgo.ApplicationCommand{
 			withSyncID(syncTestCommand("hello", "old desc"), "1001"),
 			withSyncID(syncTestCommand("bye", "same"), "1002"),
 		},
@@ -923,7 +927,7 @@ func TestApplicationCommandSnapshotDiffCommands(t *testing.T) {
 	})
 
 	t.Run("no drift produces empty plan", func(t *testing.T) {
-		plan, err := snap.DiffCommands([]*ApplicationCommand{
+		plan, err := snap.DiffCommands([]*discordgo.ApplicationCommand{
 			syncTestCommand("hello", "old desc"),
 			syncTestCommand("bye", "same desc"),
 			syncTestCommand("legacy", "legacy desc"),
@@ -957,7 +961,7 @@ func TestApplicationCommandSnapshotFromSession(t *testing.T) {
 	}))
 	defer cleanup()
 
-	snap, err := s.ApplicationCommandSnapshot("app1", "")
+	snap, err := FetchApplicationCommandSnapshot(s, "app1", "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -984,8 +988,13 @@ func TestApplicationCommandSnapshotFromSession(t *testing.T) {
 	}
 
 	t.Run("missing application ID", func(t *testing.T) {
-		if _, err := s.ApplicationCommandSnapshot("", ""); !errors.Is(err, ErrApplicationCommandSyncMissingAppID) {
+		if _, err := FetchApplicationCommandSnapshot(s, "", ""); !errors.Is(err, ErrApplicationCommandSyncMissingAppID) {
 			t.Fatalf("expected ErrApplicationCommandSyncMissingAppID, got %v", err)
 		}
 	})
 }
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) { t.Helper(); srv := httptest.NewServer(h); s, err := discordgo.New("Bot test"); if err != nil { srv.Close(); t.Fatal(err) }; base := srv.Client().Transport; if base == nil { base = http.DefaultTransport }; targetHost := strings.TrimPrefix(srv.URL, "http://"); s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { clone := r.Clone(r.Context()); clone.URL.Scheme = "http"; clone.URL.Host = targetHost; clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion); return base.RoundTrip(clone) })}; return s, srv.Close }
+func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} { t.Helper(); var m map[string]interface{}; if err := json.NewDecoder(r.Body).Decode(&m); err != nil { t.Fatal(err) }; return m }

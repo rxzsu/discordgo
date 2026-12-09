@@ -1,7 +1,7 @@
 // This file implements content-based synchronization of application
 // (slash) commands.
 //
-// ApplicationCommandBulkOverwrite replaces the whole command set with a single
+// discordgo.ApplicationCommandBulkOverwrite replaces the whole command set with a single
 // PUT request, which counts against Discord's daily application-command
 // limits and resets command permissions every time it is used. The sync logic
 // implemented here instead compares the desired commands with the currently
@@ -16,9 +16,10 @@
 //
 // https://discord.com/developers/docs/interactions/application-commands
 
-package discordgo
+package appcmdsync
 
 import (
+	"github.com/rxzsu/discordgo"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -53,30 +54,30 @@ type ApplicationCommandUpdate struct {
 	// ID is the command ID of the registered command.
 	ID string
 	// Registered is the command as currently registered with Discord.
-	Registered *ApplicationCommand
+	Registered *discordgo.ApplicationCommand
 	// Desired is the wanted command content.
-	Desired *ApplicationCommand
+	Desired *discordgo.ApplicationCommand
 }
 
 // ApplicationCommandSyncPlan is the outcome of comparing a set of registered
 // commands with the desired set. It is produced by CompareApplicationCommands
 // and ApplicationCommandSnapshot.DiffCommands; applying it is the job of
-// Session.ApplicationCommandsSync.
+// discordgo.Session.ApplicationCommandsSync.
 type ApplicationCommandSyncPlan struct {
 	// GuildID the plan belongs to; empty for global commands.
 	GuildID string
 
 	// Creates are desired commands that are not registered yet.
-	Creates []*ApplicationCommand
+	Creates []*discordgo.ApplicationCommand
 	// Updates are registered commands whose content differs from the desired
 	// command with the same type and name.
 	Updates []*ApplicationCommandUpdate
 	// Deletes are registered commands missing from the desired set. They are
 	// only executed when ApplicationCommandSyncOptions.DeleteRemoved is set.
-	Deletes []*ApplicationCommand
+	Deletes []*discordgo.ApplicationCommand
 	// Unchanged are registered commands whose content already matches the
 	// desired set; they are never re-sent.
-	Unchanged []*ApplicationCommand
+	Unchanged []*discordgo.ApplicationCommand
 }
 
 // Empty reports whether the plan requires no changes at all.
@@ -84,22 +85,22 @@ func (p *ApplicationCommandSyncPlan) Empty() bool {
 	return p == nil || (len(p.Creates) == 0 && len(p.Updates) == 0 && len(p.Deletes) == 0)
 }
 
-// ApplicationCommandsEqual reports whether two commands have identical
+// discordgo.ApplicationCommandsEqual reports whether two commands have identical
 // content. Both commands are compared by their normalized content hash, so
 // server-assigned fields (ID, application ID, version, guild ID) and
 // default-valued optional fields (e.g. default_permission:true) do not affect
 // the result.
-func ApplicationCommandsEqual(a, b *ApplicationCommand) bool {
+func ApplicationCommandsEqual(a, b *discordgo.ApplicationCommand) bool {
 	equal, _ := appcmdContentsEqual(a, b)
 	return equal
 }
 
-// ApplicationCommandContentHash returns a stable SHA-256 hash (hex encoded)
+// discordgo.ApplicationCommandContentHash returns a stable SHA-256 hash (hex encoded)
 // of the command's normalized content. Two commands compare equal with
-// ApplicationCommandsEqual if and only if they produce the same hash. The
+// discordgo.ApplicationCommandsEqual if and only if they produce the same hash. The
 // hash is usable for caching and drift detection because identical command
 // content always hashes identically regardless of server-assigned fields.
-func ApplicationCommandContentHash(cmd *ApplicationCommand) (string, error) {
+func ApplicationCommandContentHash(cmd *discordgo.ApplicationCommand) (string, error) {
 	b, err := appcmdCompareBytes(cmd)
 	if err != nil {
 		return "", err
@@ -110,25 +111,25 @@ func ApplicationCommandContentHash(cmd *ApplicationCommand) (string, error) {
 
 // appcmdCompareBytes marshals the normalized form of cmd for byte-wise
 // comparison. A nil command marshals to "null".
-func appcmdCompareBytes(cmd *ApplicationCommand) ([]byte, error) {
+func appcmdCompareBytes(cmd *discordgo.ApplicationCommand) ([]byte, error) {
 	if cmd == nil {
 		return []byte("null"), nil
 	}
-	return Marshal(normalizeApplicationCommandForCompare(cmd))
+	return discordgo.Marshal(normalizeApplicationCommandForCompare(cmd))
 }
 
 // normalizeApplicationCommandForCompare returns a copy of cmd suitable for
 // content comparison:
 //
 //   - server-assigned fields (ID, ApplicationID, Version, GuildID) are cleared,
-//   - an unset command type (0) is normalized to ChatApplicationCommand,
+//   - an unset command type (0) is normalized to discordgo.ChatApplicationCommand,
 //   - for slash commands, the command and option names are lowercased,
 //   - optional pointers equal to their default value are collapsed to nil
 //     (default_permission:true, dm_permission:true, nsfw:false),
 //   - empty slices and maps are collapsed to nil (so a nil option list
 //     compares equal to an empty one).
-func normalizeApplicationCommandForCompare(cmd *ApplicationCommand) *ApplicationCommand {
-	n := new(ApplicationCommand)
+func normalizeApplicationCommandForCompare(cmd *discordgo.ApplicationCommand) *discordgo.ApplicationCommand {
+	n := new(discordgo.ApplicationCommand)
 	*n = *cmd
 
 	n.ID = ""
@@ -137,10 +138,10 @@ func normalizeApplicationCommandForCompare(cmd *ApplicationCommand) *Application
 	n.GuildID = ""
 
 	if n.Type == 0 {
-		n.Type = ChatApplicationCommand
+		n.Type = discordgo.ChatApplicationCommand
 	}
 
-	lowerNames := n.Type == ChatApplicationCommand
+	lowerNames := n.Type == discordgo.ChatApplicationCommand
 	if lowerNames {
 		n.Name = strings.ToLower(n.Name)
 	}
@@ -164,16 +165,16 @@ func normalizeApplicationCommandForCompare(cmd *ApplicationCommand) *Application
 
 // appcmdNormalizeCommandOptions normalizes an option tree recursively. When
 // lowerNames is set (slash commands), option names are lowercased.
-func appcmdNormalizeCommandOptions(opts []*ApplicationCommandOption, lowerNames bool) []*ApplicationCommandOption {
+func appcmdNormalizeCommandOptions(opts []*discordgo.ApplicationCommandOption, lowerNames bool) []*discordgo.ApplicationCommandOption {
 	if len(opts) == 0 {
 		return nil
 	}
-	out := make([]*ApplicationCommandOption, len(opts))
+	out := make([]*discordgo.ApplicationCommandOption, len(opts))
 	for i, o := range opts {
 		if o == nil {
 			continue
 		}
-		c := new(ApplicationCommandOption)
+		c := new(discordgo.ApplicationCommandOption)
 		*c = *o
 		if lowerNames {
 			c.Name = strings.ToLower(c.Name)
@@ -187,12 +188,12 @@ func appcmdNormalizeCommandOptions(opts []*ApplicationCommandOption, lowerNames 
 		if len(c.Choices) == 0 {
 			c.Choices = nil
 		} else {
-			choices := make([]*ApplicationCommandOptionChoice, len(c.Choices))
+			choices := make([]*discordgo.ApplicationCommandOptionChoice, len(c.Choices))
 			for j, ch := range c.Choices {
 				if ch == nil {
 					continue
 				}
-				cc := new(ApplicationCommandOptionChoice)
+				cc := new(discordgo.ApplicationCommandOptionChoice)
 				*cc = *ch
 				cc.NameLocalizations = appcmdCollapseLocaleMap(cc.NameLocalizations)
 				choices[j] = cc
@@ -213,7 +214,7 @@ func appcmdCollapseBoolPtr(p *bool, def bool) *bool {
 }
 
 // appcmdCollapseLocaleMapPtr collapses a pointer to an empty map into nil.
-func appcmdCollapseLocaleMapPtr(p *map[Locale]string) *map[Locale]string {
+func appcmdCollapseLocaleMapPtr(p *map[discordgo.Locale]string) *map[discordgo.Locale]string {
 	if p != nil && len(*p) == 0 {
 		return nil
 	}
@@ -221,7 +222,7 @@ func appcmdCollapseLocaleMapPtr(p *map[Locale]string) *map[Locale]string {
 }
 
 // appcmdCollapseLocaleMap collapses an empty map into nil.
-func appcmdCollapseLocaleMap(m map[Locale]string) map[Locale]string {
+func appcmdCollapseLocaleMap(m map[discordgo.Locale]string) map[discordgo.Locale]string {
 	if len(m) == 0 {
 		return nil
 	}
@@ -231,13 +232,13 @@ func appcmdCollapseLocaleMap(m map[Locale]string) map[Locale]string {
 // appcmdCommandKey returns the identity of a command within its scope: its
 // type plus name. Slash command names are case-insensitive on Discord (the
 // API lowercases them), context menu command names are case-sensitive.
-func appcmdCommandKey(cmd *ApplicationCommand) string {
+func appcmdCommandKey(cmd *discordgo.ApplicationCommand) string {
 	t := cmd.Type
 	if t == 0 {
-		t = ChatApplicationCommand
+		t = discordgo.ChatApplicationCommand
 	}
 	name := cmd.Name
-	if t == ChatApplicationCommand {
+	if t == discordgo.ChatApplicationCommand {
 		name = strings.ToLower(name)
 	}
 	return strconv.Itoa(int(t)) + "\x00" + name
@@ -251,8 +252,8 @@ func appcmdCommandKey(cmd *ApplicationCommand) string {
 // delete (old name), matching how Discord identifies commands by ID.
 //
 // A nil entry or a duplicate type+name pair in desired results in an error.
-func CompareApplicationCommands(registered, desired []*ApplicationCommand) (*ApplicationCommandSyncPlan, error) {
-	desiredByKey := make(map[string]*ApplicationCommand, len(desired))
+func CompareApplicationCommands(registered, desired []*discordgo.ApplicationCommand) (*ApplicationCommandSyncPlan, error) {
+	desiredByKey := make(map[string]*discordgo.ApplicationCommand, len(desired))
 	for _, d := range desired {
 		if d == nil {
 			return nil, ErrApplicationCommandSyncNilCommand
@@ -264,7 +265,7 @@ func CompareApplicationCommands(registered, desired []*ApplicationCommand) (*App
 		desiredByKey[k] = d
 	}
 
-	registeredByKey := make(map[string]*ApplicationCommand, len(registered))
+	registeredByKey := make(map[string]*discordgo.ApplicationCommand, len(registered))
 	for _, r := range registered {
 		if r == nil {
 			continue
@@ -307,10 +308,10 @@ func CompareApplicationCommands(registered, desired []*ApplicationCommand) (*App
 	return plan, nil
 }
 
-// appcmdContentsEqual is ApplicationCommandsEqual with error propagation for
+// appcmdContentsEqual is discordgo.ApplicationCommandsEqual with error propagation for
 // commands whose content cannot be marshaled (e.g. a choice value containing
 // an unsupported type).
-func appcmdContentsEqual(a, b *ApplicationCommand) (bool, error) {
+func appcmdContentsEqual(a, b *discordgo.ApplicationCommand) (bool, error) {
 	hb, err := appcmdCompareBytes(b)
 	if err != nil {
 		return false, err
@@ -322,7 +323,7 @@ func appcmdContentsEqual(a, b *ApplicationCommand) (bool, error) {
 	return bytes.Equal(ha, hb), nil
 }
 
-// ApplicationCommandSyncOptions configures Session.ApplicationCommandsSync.
+// ApplicationCommandSyncOptions configures discordgo.Session.ApplicationCommandsSync.
 type ApplicationCommandSyncOptions struct {
 	// GuildID targets guild-specific commands when set; global commands when
 	// empty.
@@ -337,7 +338,7 @@ type ApplicationCommandSyncOptions struct {
 	DeleteRemoved bool
 }
 
-// ApplicationCommandSyncReport describes what ApplicationCommandsSync
+// ApplicationCommandSyncReport describes what discordgo.ApplicationCommandsSync
 // computed and applied.
 type ApplicationCommandSyncReport struct {
 	// GuildID the sync targeted; empty for global commands.
@@ -351,25 +352,25 @@ type ApplicationCommandSyncReport struct {
 
 	// Created are the commands as returned by the API after creation
 	// (empty when DryRun).
-	Created []*ApplicationCommand
+	Created []*discordgo.ApplicationCommand
 	// Updated are the commands as returned by the API after editing
 	// (empty when DryRun).
-	Updated []*ApplicationCommand
+	Updated []*discordgo.ApplicationCommand
 	// Deleted are the IDs of commands removed by DeleteRemoved
 	// (empty when DryRun).
 	Deleted []string
 
 	// Unchanged are the registered commands that needed no changes.
-	Unchanged []*ApplicationCommand
+	Unchanged []*discordgo.ApplicationCommand
 }
 
-// ApplicationCommandsSync compares the desired commands with the commands
+// discordgo.ApplicationCommandsSync compares the desired commands with the commands
 // currently registered for the application and applies only the differences:
 // it creates missing commands, edits changed ones and, when
 // opts.DeleteRemoved is set, deletes registered commands missing from the
 // desired set. Unchanged commands are never re-sent, which keeps the
 // operation well inside the daily application-command limits compared to
-// ApplicationCommandBulkOverwrite.
+// discordgo.ApplicationCommandBulkOverwrite.
 //
 // appID  : The application ID.
 // desired: The wanted command set (must not contain nil or duplicate
@@ -377,7 +378,7 @@ type ApplicationCommandSyncReport struct {
 // opts   : May be nil for a global sync without deletions.
 //
 // If a request fails, the error is returned together with the report so far.
-func (s *Session) ApplicationCommandsSync(appID string, desired []*ApplicationCommand, opts *ApplicationCommandSyncOptions) (report *ApplicationCommandSyncReport, err error) {
+func ApplicationCommandsSync(s *discordgo.Session, appID string, desired []*discordgo.ApplicationCommand, opts *ApplicationCommandSyncOptions) (report *ApplicationCommandSyncReport, err error) {
 	if appID == "" {
 		return nil, ErrApplicationCommandSyncMissingAppID
 	}
@@ -419,7 +420,7 @@ func (s *Session) ApplicationCommandsSync(appID string, desired []*ApplicationCo
 	}
 
 	for _, u := range plan.Updates {
-		updated, err := s.applicationCommandSyncEdit(appID, guildID, u)
+		updated, err := applicationCommandSyncEdit(s, appID, guildID, u)
 		if err != nil {
 			return report, fmt.Errorf("application command sync: failed to update %q: %w", u.Desired.Name, err)
 		}
@@ -440,8 +441,8 @@ func (s *Session) ApplicationCommandsSync(appID string, desired []*ApplicationCo
 
 // appcmdEditPayload returns a copy of the desired command with server-assigned
 // fields cleared, ready to be sent as an edit request body.
-func appcmdEditPayload(cmd *ApplicationCommand) *ApplicationCommand {
-	c := new(ApplicationCommand)
+func appcmdEditPayload(cmd *discordgo.ApplicationCommand) *discordgo.ApplicationCommand {
+	c := new(discordgo.ApplicationCommand)
 	*c = *cmd
 	c.ID = ""
 	c.ApplicationID = ""
@@ -450,7 +451,7 @@ func appcmdEditPayload(cmd *ApplicationCommand) *ApplicationCommand {
 	return c
 }
 
-func (s *Session) applicationCommandSyncEdit(appID, guildID string, update *ApplicationCommandUpdate) (*ApplicationCommand, error) {
+func applicationCommandSyncEdit(s *discordgo.Session, appID, guildID string, update *ApplicationCommandUpdate) (*discordgo.ApplicationCommand, error) {
 	cmd := appcmdEditPayload(update.Desired)
 	if cmd.DefaultMemberPermissions != nil || update.Registered.DefaultMemberPermissions == nil {
 		return s.ApplicationCommandEdit(appID, guildID, update.ID, cmd)
@@ -458,10 +459,22 @@ func (s *Session) applicationCommandSyncEdit(appID, guildID string, update *Appl
 
 	// PATCH preserves omitted fields. Send null explicitly to clear existing permissions.
 	payload := struct {
-		*ApplicationCommand
+		*discordgo.ApplicationCommand
 		DefaultMemberPermissions *int64 `json:"default_member_permissions,string"`
 	}{ApplicationCommand: cmd}
-	return s.applicationCommandEdit(appID, guildID, update.ID, payload)
+	endpoint := discordgo.EndpointApplicationGlobalCommand(appID, update.ID)
+	if guildID != "" {
+		endpoint = discordgo.EndpointApplicationGuildCommand(appID, guildID, update.ID)
+	}
+	body, err := s.RequestWithBucketID("PATCH", endpoint, payload, endpoint)
+	if err != nil {
+		return nil, err
+	}
+	var out discordgo.ApplicationCommand
+	if err := discordgo.Unmarshal(body, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // ApplicationCommandSnapshot is a JSON-serializable record of the commands
@@ -476,14 +489,14 @@ type ApplicationCommandSnapshot struct {
 	// FetchedAt is the UTC time the snapshot was captured.
 	FetchedAt time.Time `json:"fetched_at"`
 	// Commands are the registered commands.
-	Commands []*ApplicationCommand `json:"commands"`
+	Commands []*discordgo.ApplicationCommand `json:"commands"`
 }
 
 // ApplicationCommandSnapshot fetches the commands currently registered for
 // the application and returns them as a snapshot.
 //
 // guildID: Guild ID for guild-specific commands; empty for global commands.
-func (s *Session) ApplicationCommandSnapshot(appID, guildID string, options ...RequestOption) (*ApplicationCommandSnapshot, error) {
+func FetchApplicationCommandSnapshot(s *discordgo.Session, appID, guildID string, options ...discordgo.RequestOption) (*ApplicationCommandSnapshot, error) {
 	if appID == "" {
 		return nil, ErrApplicationCommandSyncMissingAppID
 	}
@@ -505,7 +518,7 @@ func SaveApplicationCommandSnapshot(path string, snap *ApplicationCommandSnapsho
 	if snap == nil {
 		return ErrApplicationCommandSyncNilSnapshot
 	}
-	data, err := Marshal(snap)
+	data, err := discordgo.Marshal(snap)
 	if err != nil {
 		return fmt.Errorf("application command sync: failed to encode snapshot: %w", err)
 	}
@@ -520,7 +533,7 @@ func LoadApplicationCommandSnapshot(path string) (*ApplicationCommandSnapshot, e
 		return nil, err
 	}
 	var snap ApplicationCommandSnapshot
-	if err = unmarshal(data, &snap); err != nil {
+	if err = discordgo.Unmarshal(data, &snap); err != nil {
 		return nil, err
 	}
 	return &snap, nil
@@ -531,7 +544,7 @@ func LoadApplicationCommandSnapshot(path string) (*ApplicationCommandSnapshot, e
 // CompareApplicationCommands. Deleted commands can be re-created locally, but
 // their IDs refer to registrations that may no longer exist, so a plan
 // derived from a stale snapshot should be verified before being applied.
-func (snap *ApplicationCommandSnapshot) DiffCommands(desired []*ApplicationCommand) (*ApplicationCommandSyncPlan, error) {
+func (snap *ApplicationCommandSnapshot) DiffCommands(desired []*discordgo.ApplicationCommand) (*ApplicationCommandSyncPlan, error) {
 	if snap == nil {
 		return nil, ErrApplicationCommandSyncNilSnapshot
 	}
