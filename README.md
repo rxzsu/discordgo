@@ -134,7 +134,7 @@ go get github.com/bytedance/sonic
 go build -tags sonic ./...
 ```
 
-Measured on this repo's benchmarks (Ryzen 5 5600X, Go 1.27.4), gateway event decode:
+Measured on this repo's benchmarks (Ryzen 5 5600X, Go 1.27.5), gateway event decode:
 
 | JSON          | small event (368 B) | large event (4.2 KB)             |
 |---------------|--------------------:|---------------------------------:|
@@ -153,6 +153,8 @@ Comparisons on real API payloads (`json_bench_test.go`) show `sonic` is
 unmarshal** (`2877 ns/op` vs `3951 ns/op`). The default stays stdlib;
 `-tags sonic` is the recommended accelerator for throughput-sensitive
 deployments on amd64.
+
+![Benchmark Comparison](docs/img/benchmarks_v1.10.2.svg)
 
 ### Fork vs Upstream (`bwmarrin/discordgo`)
 
