@@ -3,7 +3,7 @@ package router
 import (
 	"testing"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 func TestRouterDispatchAndMiddleware(t *testing.T) {

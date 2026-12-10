@@ -1,8 +1,8 @@
 package appcmdsync
 
 import (
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/locales"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/locales"
 	"errors"
 	"net/http"
 	"os"

@@ -14,7 +14,7 @@ package discordgo
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/rxzsu/discordgo/ratelimit"
+	"github.com/rxzsu/discordgo/v2/ratelimit"
 	"fmt"
 	"io"
 	"net/http"

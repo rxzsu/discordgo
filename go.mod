@@ -1,4 +1,4 @@
-module github.com/rxzsu/discordgo
+module github.com/rxzsu/discordgo/v2
 
 go 1.27.4
 

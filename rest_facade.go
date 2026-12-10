@@ -1,6 +1,6 @@
 package discordgo
 
-import "github.com/rxzsu/discordgo/rest"
+import "github.com/rxzsu/discordgo/v2/rest"
 
 // REST returns a v2 standalone REST sub-client sharing the session's token,
 // HTTP client, and rate limiter.

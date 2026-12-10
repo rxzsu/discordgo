@@ -8,7 +8,7 @@ package voice
 // existing voice behaviour is changed.
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"errors"
 	"time"
 )

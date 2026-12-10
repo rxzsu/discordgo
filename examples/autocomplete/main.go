@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Bot parameters

@@ -19,7 +19,7 @@
 package appcmdsync
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"

@@ -1,7 +1,7 @@
 package voice
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"encoding/binary"
 	"encoding/json"

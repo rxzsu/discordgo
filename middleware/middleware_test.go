@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"errors"
 	"fmt"
 	"strings"

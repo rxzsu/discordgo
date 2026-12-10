@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/rxzsu/discordgo/ratelimit"
+	"github.com/rxzsu/discordgo/v2/ratelimit"
 )
 
 // Client is a standalone Discord REST API client with sharded rate limiting

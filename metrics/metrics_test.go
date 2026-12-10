@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 func TestCollectorPrometheusAndJSON(t *testing.T) {

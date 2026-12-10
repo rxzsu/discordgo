@@ -1,7 +1,7 @@
 package webhookserver
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"crypto/ed25519"
 	"encoding/hex"

@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/builders"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 // demoCommand triggers the demo message from any channel.
@@ -140,7 +140,7 @@ func buildDemoMessage() *builders.MessageBuilder {
 		Color(0x5865F2).
 		Field("Buttons", "Click one - the interaction is answered with ReplyEphemeral / ReplyComponents.", true).
 		Field("Select menu", "Pick your favorite languages (multi-select).", true).
-		Footer("github.com/rxzsu/discordgo", "").
+		Footer("github.com/rxzsu/discordgo/v2", "").
 		Timestamp(time.Now()).
 		Build()
 

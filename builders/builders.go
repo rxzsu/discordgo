@@ -1,7 +1,7 @@
 package builders
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"io"
 	"time"
 )

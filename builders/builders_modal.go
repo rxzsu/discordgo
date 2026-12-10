@@ -2,7 +2,7 @@ package builders
 
 import (
 	"slices"
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // RadioGroupBuilder constructs a modal radio group.

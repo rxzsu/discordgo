@@ -1,6 +1,6 @@
 package discordgo
 
-import "github.com/rxzsu/discordgo/cache"
+import "github.com/rxzsu/discordgo/v2/cache"
 
 type (
 	TTLCache[K comparable, V any]        = cache.TTLCache[K, V]

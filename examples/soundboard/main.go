@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 func main() {

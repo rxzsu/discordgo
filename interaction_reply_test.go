@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/builders"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 // newReplyTestSession returns a session wired to a test server that records

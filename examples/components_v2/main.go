@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/builders"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 const (

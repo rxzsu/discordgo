@@ -14,7 +14,7 @@
 package oauth2
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"context"
 	"encoding/json"
 	"errors"

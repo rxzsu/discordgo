@@ -1,6 +1,6 @@
 package discordgo
 
-import "github.com/rxzsu/discordgo/ratelimit"
+import "github.com/rxzsu/discordgo/v2/ratelimit"
 
 type (
 	RateLimiter = ratelimit.RateLimiter

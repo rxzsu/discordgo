@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 type ctxKey struct{}

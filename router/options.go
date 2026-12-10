@@ -1,6 +1,6 @@
 package router
 
-import "github.com/rxzsu/discordgo"
+import "github.com/rxzsu/discordgo/v2"
 
 // OptionReader provides typed, zero-boilerplate access to slash-command
 // options by name with default fallbacks.

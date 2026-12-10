@@ -6,7 +6,7 @@ package middleware
 // caches mutex-guarded and purge lazily, so no janitor goroutine is needed.
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"fmt"
 	"runtime/debug"
 	"sync"

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/builders"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 func TestComponentsV2InteractionResponseValidation(t *testing.T) {

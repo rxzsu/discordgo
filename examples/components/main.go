@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Bot parameters

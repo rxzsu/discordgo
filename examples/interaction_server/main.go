@@ -29,9 +29,9 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/builders"
-	"github.com/rxzsu/discordgo/webhookserver"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
+	"github.com/rxzsu/discordgo/v2/webhookserver"
 )
 
 // The commands this example serves. They must be registered with Discord

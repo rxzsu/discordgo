@@ -1,6 +1,6 @@
 package builders
 
-import "github.com/rxzsu/discordgo"
+import "github.com/rxzsu/discordgo/v2"
 
 // Fluent builders for message components (actions rows, buttons, select
 // menus) and modals. They construct the raw structs from components.go and

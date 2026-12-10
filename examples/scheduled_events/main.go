@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Flags

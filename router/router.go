@@ -1,7 +1,7 @@
 package router
 
 import (
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // HandlerFunc handles a routed Discord interaction.

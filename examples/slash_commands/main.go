@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/locales"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/locales"
 )
 
 // Bot parameters

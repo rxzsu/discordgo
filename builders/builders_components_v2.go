@@ -2,7 +2,7 @@ package builders
 
 import (
 	"slices"
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // NewTextDisplay creates a Components V2 markdown text element.

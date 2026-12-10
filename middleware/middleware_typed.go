@@ -1,6 +1,6 @@
 package middleware
 
-import "github.com/rxzsu/discordgo"
+import "github.com/rxzsu/discordgo/v2"
 
 // Composable middleware for typed event handlers (see typed.go).
 //

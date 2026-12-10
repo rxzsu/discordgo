@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 func main() {

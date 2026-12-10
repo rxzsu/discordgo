@@ -22,8 +22,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/rxzsu/discordgo"
-	"github.com/rxzsu/discordgo/appcmdsync"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/appcmdsync"
 )
 
 // desiredCommands is the wanted command set, declared right in the code.
