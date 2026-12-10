@@ -5,7 +5,6 @@ go 1.27.4
 require (
 	github.com/bytedance/sonic v1.16.0
 	github.com/coder/websocket v1.8.16
-	github.com/goccy/go-json v0.12.0
 )
 
 require (
