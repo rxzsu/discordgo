@@ -78,8 +78,10 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 			},
 		},
 		{
-			name:     "ReplyEmbeds",
-			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyEmbeds(i, []*discordgo.MessageEmbed{embed}) },
+			name: "ReplyEmbeds",
+			call: func(s *discordgo.Session, i *discordgo.Interaction) error {
+				return s.ReplyEmbeds(i, []*discordgo.MessageEmbed{embed})
+			},
 			wantType: float64(discordgo.InteractionResponseChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
@@ -204,13 +206,17 @@ func TestFollowUpHelpers(t *testing.T) {
 		wantFlag float64
 	}{
 		{
-			name:     "FollowUp",
-			call:     func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) { return s.FollowUp(i, "all done") },
+			name: "FollowUp",
+			call: func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) {
+				return s.FollowUp(i, "all done")
+			},
 			wantFlag: 0,
 		},
 		{
-			name:     "FollowUpEphemeral",
-			call:     func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) { return s.FollowUpEphemeral(i, "psst") },
+			name: "FollowUpEphemeral",
+			call: func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) {
+				return s.FollowUpEphemeral(i, "psst")
+			},
 			wantFlag: float64(discordgo.MessageFlagsEphemeral),
 		},
 	}
@@ -317,4 +323,11 @@ func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, fu
 	}
 	return s, srv.Close
 }
-func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} { t.Helper(); var m map[string]interface{}; if err := json.NewDecoder(r.Body).Decode(&m); err != nil { t.Fatal(err) }; return m }
+func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} {
+	t.Helper()
+	var m map[string]interface{}
+	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}

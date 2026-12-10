@@ -1,7 +1,6 @@
 package oauth2
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,6 +16,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // ------------------------------------------------------------------------------------------------
@@ -877,5 +878,27 @@ func TestSessionOAuth2CurrentUserGuildJoin(t *testing.T) {
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
+
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) { t.Helper(); srv := httptest.NewServer(h); s, err := discordgo.New("Bot test"); if err != nil { srv.Close(); t.Fatal(err) }; base := srv.Client().Transport; if base == nil { base = http.DefaultTransport }; targetHost := strings.TrimPrefix(srv.URL, "http://"); s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { clone := r.Clone(r.Context()); clone.URL.Scheme = "http"; clone.URL.Host = targetHost; clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion); return base.RoundTrip(clone) })}; return s, srv.Close }
+func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	s, err := discordgo.New("Bot test")
+	if err != nil {
+		srv.Close()
+		t.Fatal(err)
+	}
+	base := srv.Client().Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	targetHost := strings.TrimPrefix(srv.URL, "http://")
+	s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		clone := r.Clone(r.Context())
+		clone.URL.Scheme = "http"
+		clone.URL.Host = targetHost
+		clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion)
+		return base.RoundTrip(clone)
+	})}
+	return s, srv.Close
+}

@@ -19,7 +19,6 @@
 package appcmdsync
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,6 +28,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Errors returned by the application command sync helpers.
@@ -85,7 +86,7 @@ func (p *ApplicationCommandSyncPlan) Empty() bool {
 	return p == nil || (len(p.Creates) == 0 && len(p.Updates) == 0 && len(p.Deletes) == 0)
 }
 
-// discordgo.ApplicationCommandsEqual reports whether two commands have identical
+// ApplicationCommandsEqual reports whether two commands have identical
 // content. Both commands are compared by their normalized content hash, so
 // server-assigned fields (ID, application ID, version, guild ID) and
 // default-valued optional fields (e.g. default_permission:true) do not affect
@@ -95,7 +96,7 @@ func ApplicationCommandsEqual(a, b *discordgo.ApplicationCommand) bool {
 	return equal
 }
 
-// discordgo.ApplicationCommandContentHash returns a stable SHA-256 hash (hex encoded)
+// ApplicationCommandContentHash returns a stable SHA-256 hash (hex encoded)
 // of the command's normalized content. Two commands compare equal with
 // discordgo.ApplicationCommandsEqual if and only if they produce the same hash. The
 // hash is usable for caching and drift detection because identical command
@@ -147,7 +148,9 @@ func normalizeApplicationCommandForCompare(cmd *discordgo.ApplicationCommand) *d
 	}
 
 	n.DefaultPermission = appcmdCollapseBoolPtr(n.DefaultPermission, true)
-	n.DMPermission = appcmdCollapseBoolPtr(n.DMPermission, true)
+	// Deprecated upstream field, still normalized so old payloads compare
+	// equal to their default value.
+	n.DMPermission = appcmdCollapseBoolPtr(n.DMPermission, true) //nolint:staticcheck
 	n.NSFW = appcmdCollapseBoolPtr(n.NSFW, false)
 
 	n.NameLocalizations = appcmdCollapseLocaleMapPtr(n.NameLocalizations)
@@ -364,7 +367,7 @@ type ApplicationCommandSyncReport struct {
 	Unchanged []*discordgo.ApplicationCommand
 }
 
-// discordgo.ApplicationCommandsSync compares the desired commands with the commands
+// ApplicationCommandsSync compares the desired commands with the commands
 // currently registered for the application and applies only the differences:
 // it creates missing commands, edits changed ones and, when
 // opts.DeleteRemoved is set, deletes registered commands missing from the
@@ -492,7 +495,7 @@ type ApplicationCommandSnapshot struct {
 	Commands []*discordgo.ApplicationCommand `json:"commands"`
 }
 
-// ApplicationCommandSnapshot fetches the commands currently registered for
+// FetchApplicationCommandSnapshot fetches the commands currently registered for
 // the application and returns them as a snapshot.
 //
 // guildID: Guild ID for guild-specific commands; empty for global commands.

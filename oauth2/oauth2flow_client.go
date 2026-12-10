@@ -20,7 +20,6 @@
 package oauth2
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +30,8 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // OAuth2TokenSource produces a currently valid access token on demand and

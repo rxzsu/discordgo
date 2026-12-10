@@ -105,7 +105,7 @@ func NewLinkButton(label, url string) *ButtonBuilder {
 	return NewButton().Label(label).Style(discordgo.LinkButton).URL(url)
 }
 
-// discordgo.Label sets the button label text.
+// Label sets the button label text.
 func (b *ButtonBuilder) Label(label string) *ButtonBuilder {
 	b.button.Label = label
 	return b
@@ -337,7 +337,7 @@ func (b *LabelBuilder) Description(description string) *LabelBuilder {
 	return b
 }
 
-// discordgo.TextInput wraps the given input builder as the label's component.
+// TextInput wraps the given input builder as the label's component.
 func (b *LabelBuilder) TextInput(input *TextInputBuilder) *LabelBuilder {
 	input_ := input.Build()
 	b.label.Component = &input_
@@ -350,17 +350,17 @@ func (b *LabelBuilder) TextInputRaw(input discordgo.TextInput) *LabelBuilder {
 	return b
 }
 
-// discordgo.RadioGroup wraps a radio group as the label's component.
+// RadioGroup wraps a radio group as the label's component.
 func (b *LabelBuilder) RadioGroup(group *RadioGroupBuilder) *LabelBuilder {
 	return b.RawComponent(group.Build())
 }
 
-// discordgo.CheckboxGroup wraps a checkbox group as the label's component.
+// CheckboxGroup wraps a checkbox group as the label's component.
 func (b *LabelBuilder) CheckboxGroup(group *CheckboxGroupBuilder) *LabelBuilder {
 	return b.RawComponent(group.Build())
 }
 
-// discordgo.Checkbox wraps a checkbox as the label's component.
+// Checkbox wraps a checkbox as the label's component.
 func (b *LabelBuilder) Checkbox(checkbox *CheckboxBuilder) *LabelBuilder {
 	return b.RawComponent(checkbox.Build())
 }

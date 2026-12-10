@@ -158,4 +158,3 @@ func OAuth2ScopesGuildsJoin() []OAuth2Scope {
 func OAuth2ScopesConnections() []OAuth2Scope {
 	return []OAuth2Scope{OAuth2ScopeIdentify, OAuth2ScopeConnections}
 }
-

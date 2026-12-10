@@ -14,13 +14,14 @@ package discordgo
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/rxzsu/discordgo/v2/ratelimit"
 	"fmt"
 	"io"
 	"net/http"
 	"regexp"
 	"sync"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2/ratelimit"
 
 	"github.com/coder/websocket"
 )

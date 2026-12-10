@@ -1,7 +1,6 @@
 package voice
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
@@ -13,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // newTestVoiceConn returns a fake discordgo.VoiceConnection that never touches the

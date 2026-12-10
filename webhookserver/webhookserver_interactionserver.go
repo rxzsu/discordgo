@@ -26,7 +26,6 @@
 package webhookserver
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"crypto/ed25519"
 	"encoding/hex"
 	"fmt"
@@ -34,6 +33,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 const (
@@ -206,7 +207,9 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if len(is.PublicKey) == 0 {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "interaction server has no public key configured; refusing to serve interactions") }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogError, 2, "interaction server has no public key configured; refusing to serve interactions")
+		}
 		http.Error(w, "interaction endpoint is not configured", http.StatusInternalServerError)
 		return
 	}
@@ -232,27 +235,35 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !discordgo.VerifyInteraction(r, is.PublicKey) {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "interaction request failed Ed25519 signature verification") }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogWarning, 2, "interaction request failed Ed25519 signature verification")
+		}
 		http.Error(w, "invalid request signature", http.StatusUnauthorized)
 		return
 	}
 
 	if !is.timestampFresh(r) {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "interaction request signature timestamp is stale") }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogWarning, 2, "interaction request signature timestamp is stale")
+		}
 		http.Error(w, "invalid request signature timestamp", http.StatusUnauthorized)
 		return
 	}
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to read interaction request body: %v", err) }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogError, 2, "failed to read interaction request body: %v", err)
+		}
 		http.Error(w, "unable to read request body", http.StatusBadRequest)
 		return
 	}
 
 	var i discordgo.Interaction
 	if err = discordgo.Unmarshal(body, &i); err != nil {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 2, "failed to decode interaction payload: %v", err) }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogWarning, 2, "failed to decode interaction payload: %v", err)
+		}
 		http.Error(w, "invalid interaction payload", http.StatusBadRequest)
 		return
 	}
@@ -266,7 +277,9 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	handler := is.handlerFor(i.Type)
 	if handler == nil {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogInformational, 2, "no handler registered for interaction type %s", i.Type) }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogInformational, 2, "no handler registered for interaction type %s", i.Type)
+		}
 		is.writeNoResponse(w)
 		return
 	}
@@ -274,7 +287,9 @@ func (is *InteractionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if is.RecoverPanics {
 		defer func() {
 			if rec := recover(); rec != nil {
-				if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "interaction handler panicked: %v", rec) }
+				if discordgo.Logger != nil {
+					discordgo.Logger(discordgo.LogError, 2, "interaction handler panicked: %v", rec)
+				}
 				http.Error(w, "internal server error", http.StatusInternalServerError)
 			}
 		}()
@@ -326,7 +341,9 @@ func (is *InteractionServer) writeResponse(w http.ResponseWriter, resp *discordg
 	if resp.Data != nil && len(resp.Data.Files) > 0 {
 		contentType, body, err := discordgo.MultipartBodyWithJSON(resp, resp.Data.Files)
 		if err != nil {
-			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to encode multipart interaction response: %v", err) }
+			if discordgo.Logger != nil {
+				discordgo.Logger(discordgo.LogError, 2, "failed to encode multipart interaction response: %v", err)
+			}
 			http.Error(w, "failed to encode response", http.StatusInternalServerError)
 			return
 		}
@@ -338,7 +355,9 @@ func (is *InteractionServer) writeResponse(w http.ResponseWriter, resp *discordg
 
 	body, err := discordgo.Marshal(resp)
 	if err != nil {
-		if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 2, "failed to encode interaction response: %v", err) }
+		if discordgo.Logger != nil {
+			discordgo.Logger(discordgo.LogError, 2, "failed to encode interaction response: %v", err)
+		}
 		http.Error(w, "failed to encode response", http.StatusInternalServerError)
 		return
 	}

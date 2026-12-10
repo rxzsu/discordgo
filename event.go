@@ -278,9 +278,8 @@ func (s *Session) handle(t string, i interface{}) {
 	}
 }
 
-// Handles an event type by calling internal methods, firing handlers and firing the
-// interface{} event.
-// HandleEvent dispatches an event to registered handlers.
+// HandleEvent dispatches an event to registered handlers by calling internal
+// methods and firing the interface{} event.
 func (s *Session) HandleEvent(t string, i interface{}) {
 	s.handleEvent(t, i)
 }

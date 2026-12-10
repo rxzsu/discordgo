@@ -66,7 +66,7 @@ func (c *Client) Do(ctx context.Context, method, urlStr string, body any) ([]byt
 		_ = bucket.Release(nil)
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	_ = bucket.Release(resp.Header)
 	return io.ReadAll(resp.Body)

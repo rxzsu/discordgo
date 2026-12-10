@@ -1,7 +1,6 @@
 package webhookserver
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"crypto/ed25519"
 	"encoding/hex"
@@ -15,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // interactionTestSeed is a fixed Ed25519 seed so every signature in this file

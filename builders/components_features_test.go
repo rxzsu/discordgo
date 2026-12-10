@@ -200,7 +200,15 @@ func TestMessageNoncePersistsAcrossRESTRetry(t *testing.T) {
 	}
 }
 
-func marshalForWire(t *testing.T, v any) []byte { t.Helper(); b, err := discordgo.Marshal(v); if err != nil { t.Fatal(err) }; return b }
+func marshalForWire(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := discordgo.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
+
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

@@ -1,0 +1,14 @@
+# Normalize all text files to LF in the repository and in working trees,
+# regardless of the host OS or core.autocrlf. Go tooling (gofmt) expects LF.
+* text=auto eol=lf
+
+# Never touch binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary

@@ -1,12 +1,13 @@
 package builders
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // marshalForWire marshals v exactly like the library does on the wire (the
@@ -121,9 +122,11 @@ func TestButtonRowBuilderJSON(t *testing.T) {
 			want: `{"components":[{"label":"Click","style":1,"disabled":false,"custom_id":"btn-1","type":2},{"label":"Deny","style":4,"disabled":false,"custom_id":"btn-2","type":2}],"type":1}`,
 		},
 		{
-			name:  "link button with url",
-			build: func() discordgo.ActionsRow { return NewRow().AddButton(NewLinkButton("Docs", "https://example.com")).Build() },
-			want:  `{"components":[{"label":"Docs","style":5,"disabled":false,"url":"https://example.com","type":2}],"type":1}`,
+			name: "link button with url",
+			build: func() discordgo.ActionsRow {
+				return NewRow().AddButton(NewLinkButton("Docs", "https://example.com")).Build()
+			},
+			want: `{"components":[{"label":"Docs","style":5,"disabled":false,"url":"https://example.com","type":2}],"type":1}`,
 		},
 		{
 			name: "disabled button with unicode emoji",

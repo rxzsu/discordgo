@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"errors"
 	"fmt"
 	"strings"
@@ -9,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // mwDispatch drives an event through the real dispatch path of a session
@@ -381,7 +382,9 @@ func TestDedupTyped(t *testing.T) {
 	dedup := DedupTyped[discordgo.MessageCreate](key, 40*time.Millisecond)
 	wrapped := dedup(next)
 
-	mk := func(id string) *discordgo.MessageCreate { return &discordgo.MessageCreate{Message: &discordgo.Message{ID: id}} }
+	mk := func(id string) *discordgo.MessageCreate {
+		return &discordgo.MessageCreate{Message: &discordgo.Message{ID: id}}
+	}
 
 	wrapped(nil, mk("m1")) // first -> runs
 	wrapped(nil, mk("m1")) // duplicate -> dropped
@@ -442,7 +445,9 @@ func TestThrottleTyped(t *testing.T) {
 	throttle := ThrottleTyped[discordgo.MessageCreate](func(e *discordgo.MessageCreate) string { return e.Message.Author.ID }, cfg)
 	wrapped := throttle(func(*discordgo.Session, *discordgo.MessageCreate) {})
 
-	mk := func() *discordgo.MessageCreate { return &discordgo.MessageCreate{Message: &discordgo.Message{Author: &discordgo.User{ID: "u1"}}} }
+	mk := func() *discordgo.MessageCreate {
+		return &discordgo.MessageCreate{Message: &discordgo.Message{Author: &discordgo.User{ID: "u1"}}}
+	}
 
 	// Burst: 3 pass, everything beyond is dropped.
 	for i := 0; i < 5; i++ {
@@ -483,7 +488,9 @@ func TestThrottleTypedIndependentKeys(t *testing.T) {
 	cfg := ThrottleConfig[discordgo.MessageCreate]{Events: 1, Per: time.Minute, Burst: 1}
 	throttle := ThrottleTyped[discordgo.MessageCreate](func(e *discordgo.MessageCreate) string { return e.Message.Author.ID }, cfg)
 
-	mk := func(id string) *discordgo.MessageCreate { return &discordgo.MessageCreate{Message: &discordgo.Message{Author: &discordgo.User{ID: id}}} }
+	mk := func(id string) *discordgo.MessageCreate {
+		return &discordgo.MessageCreate{Message: &discordgo.Message{Author: &discordgo.User{ID: id}}}
+	}
 
 	// Each user has its own bucket: u1's second event is dropped, u2's
 	// first event still passes.

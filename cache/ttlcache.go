@@ -293,7 +293,6 @@ func (c *TTLCache[K, V]) Delete(key K) bool {
 	return reason == TTLCacheEvictDeleted
 }
 
-// deleteMatching atomically removes entries and detaches loads matching a key.
 // HasInflight reports whether key currently has an active in-flight loader.
 func (c *TTLCache[K, V]) HasInflight(key K) bool {
 	c.mu.Lock()

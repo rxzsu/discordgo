@@ -1,17 +1,18 @@
 package appcmdsync
 
 import (
-	"github.com/rxzsu/discordgo/v2"
-	"github.com/rxzsu/discordgo/v2/locales"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"encoding/json"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/locales"
 )
 
 // syncTestCommand builds a chat (slash) command with the given name and
@@ -995,6 +996,35 @@ func TestApplicationCommandSnapshotFromSession(t *testing.T) {
 }
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
+
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) { t.Helper(); srv := httptest.NewServer(h); s, err := discordgo.New("Bot test"); if err != nil { srv.Close(); t.Fatal(err) }; base := srv.Client().Transport; if base == nil { base = http.DefaultTransport }; targetHost := strings.TrimPrefix(srv.URL, "http://"); s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) { clone := r.Clone(r.Context()); clone.URL.Scheme = "http"; clone.URL.Host = targetHost; clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion); return base.RoundTrip(clone) })}; return s, srv.Close }
-func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} { t.Helper(); var m map[string]interface{}; if err := json.NewDecoder(r.Body).Decode(&m); err != nil { t.Fatal(err) }; return m }
+func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	s, err := discordgo.New("Bot test")
+	if err != nil {
+		srv.Close()
+		t.Fatal(err)
+	}
+	base := srv.Client().Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	targetHost := strings.TrimPrefix(srv.URL, "http://")
+	s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		clone := r.Clone(r.Context())
+		clone.URL.Scheme = "http"
+		clone.URL.Host = targetHost
+		clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion)
+		return base.RoundTrip(clone)
+	})}
+	return s, srv.Close
+}
+func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} {
+	t.Helper()
+	var m map[string]interface{}
+	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}

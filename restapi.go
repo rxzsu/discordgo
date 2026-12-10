@@ -12,7 +12,6 @@ package discordgo
 
 import (
 	"bytes"
-	"github.com/rxzsu/discordgo/v2/ratelimit"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +25,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2/ratelimit"
 
 	"context"
 )

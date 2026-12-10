@@ -1,9 +1,10 @@
 package builders
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"io"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Fluent builders for message payloads and embeds. They construct the
@@ -78,7 +79,7 @@ func (b *EmbedBuilder) Image(url string) *EmbedBuilder {
 	return b
 }
 
-// discordgo.Thumbnail sets the small thumbnail image of the embed.
+// Thumbnail sets the small thumbnail image of the embed.
 func (b *EmbedBuilder) Thumbnail(url string) *EmbedBuilder {
 	b.embed.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: url}
 	return b
@@ -225,7 +226,7 @@ func (b *MessageBuilder) Nonce(nonce string, enforce bool) *MessageBuilder {
 	return b
 }
 
-// discordgo.Poll attaches a poll.
+// Poll attaches a poll.
 func (b *MessageBuilder) Poll(poll *discordgo.Poll) *MessageBuilder {
 	b.send.Poll = poll
 	return b

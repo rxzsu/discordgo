@@ -8,9 +8,10 @@ package voice
 // existing voice behaviour is changed.
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"errors"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Discord voice audio constants (48 kHz mono, 20 ms frames of 960 samples,
@@ -289,7 +290,9 @@ func StopVoice(vc *discordgo.VoiceConnection, opts ...VoiceSendOption) error {
 	flushVoiceSilence(sendCh, &o, tickC)
 	if !o.SkipSpeaking {
 		if err := vc.Speaking(false); err != nil {
-			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", err) }
+			if discordgo.Logger != nil {
+				discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", err)
+			}
 		}
 	}
 	return nil
@@ -337,7 +340,9 @@ func sendVoiceStream(vc *discordgo.VoiceConnection, next func() ([]byte, bool, e
 		if err := vc.Speaking(true); err != nil {
 			// Best effort: keep going, frames still flow through
 			// OpusSend even when the speaking websocket write fails.
-			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogWarning, 0, "voiceutils: speaking(true) error, %s", err) }
+			if discordgo.Logger != nil {
+				discordgo.Logger(discordgo.LogWarning, 0, "voiceutils: speaking(true) error, %s", err)
+			}
 		}
 	}
 
@@ -345,7 +350,9 @@ func sendVoiceStream(vc *discordgo.VoiceConnection, next func() ([]byte, bool, e
 
 	if !o.SkipSpeaking {
 		if serr := vc.Speaking(false); serr != nil {
-			if discordgo.Logger != nil { discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", serr) }
+			if discordgo.Logger != nil {
+				discordgo.Logger(discordgo.LogDebug, 0, "voiceutils: speaking(false) error, %s", serr)
+			}
 		}
 	}
 	return err

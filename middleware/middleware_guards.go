@@ -6,11 +6,12 @@ package middleware
 // caches mutex-guarded and purge lazily, so no janitor goroutine is needed.
 
 import (
-	"github.com/rxzsu/discordgo/v2"
 	"fmt"
 	"runtime/debug"
 	"sync"
 	"time"
+
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // ------------------------------------------------------------------------------------------------
@@ -38,7 +39,9 @@ func RecoverTypedWith[E any](reporter func(s *discordgo.Session, e *E, recovered
 						reporter(s, e, r)
 						return
 					}
-					if discordgo.Logger != nil { discordgo.Logger(discordgo.LogError, 0, "panic recovered in typed %T handler: %v\n%s", *new(E), r, debug.Stack()) }
+					if discordgo.Logger != nil {
+						discordgo.Logger(discordgo.LogError, 0, "panic recovered in typed %T handler: %v\n%s", *new(E), r, debug.Stack())
+					}
 				}
 			}()
 			next(s, e)
