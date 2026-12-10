@@ -41,3 +41,36 @@ func (s *Session) SendPNG(channelID, filename string, png []byte, options ...Req
 		},
 	}, options...)
 }
+
+// UpsertMessage edits messageID in channelID, or creates a new message if
+// messageID is empty or Discord returns 404 Not Found.
+func (s *Session) UpsertMessage(channelID, messageID string, data *MessageSend, options ...RequestOption) (*Message, error) {
+	if messageID == "" {
+		return s.ChannelMessageSendComplex(channelID, data, options...)
+	}
+	edit := &MessageEdit{
+		Channel:         channelID,
+		ID:              messageID,
+		AllowedMentions: data.AllowedMentions,
+	}
+	if data.Content != "" {
+		content := data.Content
+		edit.Content = &content
+	}
+	if data.Embeds != nil {
+		embeds := data.Embeds
+		edit.Embeds = &embeds
+	}
+	if data.Components != nil {
+		components := data.Components
+		edit.Components = &components
+	}
+	msg, err := s.ChannelMessageEditComplex(edit, options...)
+	if err != nil {
+		if restErr, ok := err.(*RESTError); ok && restErr.Response != nil && restErr.Response.StatusCode == http.StatusNotFound {
+			return s.ChannelMessageSendComplex(channelID, data, options...)
+		}
+		return nil, err
+	}
+	return msg, nil
+}
