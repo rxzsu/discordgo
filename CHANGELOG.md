@@ -4,13 +4,30 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
-## v1.10.3
+## v2.0.0
 
-- Optimized `RateLimiter.shardFor` tail hashing and bitmask indexing,
-  improving `GetBucketSerial` from `41.46 ns/op` to `25.92 ns/op` and
-  `GetBucketConcurrent` to `34.11 ns/op`.
-- Added `docs/img/benchmarks_v1.10.2.svg` and cleaned up `README.md` benchmark
-  tables.
+### Architecture & Modularity
+- Extracted 11 modular packages out of the root package: `appcmdsync/`,
+  `builders/`, `cache/`, `locales/`, `metrics/`, `middleware/`, `oauth2/`,
+  `ratelimit/`, `rest/`, `voice/`, and `webhookserver/`.
+- Added standalone `rest.Client` sub-client (`rest/client.go`) and
+  `(*Session).REST()` facade.
+- Added `(*Session).Run(ctx)` for graceful shutdown on `SIGINT`/`SIGTERM`
+  and context cancellation, cleanly disconnecting all `VoiceConnections`.
+- Added `metrics.Collector` (`metrics/metrics.go`) with Prometheus and JSON
+  HTTP handlers for `RESTRequestMetrics`.
+
+### New Discord APIs & DX
+- Added `(*Session).ChannelVoiceStatusSet` (`PUT /channels/{id}/voice-status`).
+- Added `(*Session).ChannelSendSoundboardSound` (`POST /channels/{id}/send-soundboard-sound`).
+- Added `(*Session).ChannelMessageForward` and `(*Interaction).Author()`.
+- Exported `(*Session).HandleEvent`.
+
+### Performance, Cleanup & Dependencies
+- Removed `json_goccy.go` and `github.com/goccy/go-json` (2.7–8.6× slower than
+  stdlib `encoding/json` on Go 1.27.5); `-tags sonic` remains supported.
+- Updated direct dependencies: `coder/websocket v1.8.16`, `bytedance/sonic v1.16.0`.
+- Removed legacy `.travis.yml` and old `docs/img/benchmarks.svg`.
 
 ## v1.10.2
 

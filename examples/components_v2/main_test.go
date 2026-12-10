@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 type surveyTransport func(*http.Request) (*http.Response, error)
@@ -94,14 +95,14 @@ func TestComponentsV2Survey(t *testing.T) {
 		Type: discordgo.InteractionResponseChannelMessageWithSource,
 		Data: &discordgo.InteractionResponseData{
 			Flags:      discordgo.MessageFlagsIsComponentsV2,
-			Components: []discordgo.MessageComponent{discordgo.NewTextDisplay("Direct reply")},
+			Components: []discordgo.MessageComponent{builders.NewTextDisplay("Direct reply")},
 		},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	edit := discordgo.NewMessageEdit("123", "456")
 	edit.Flags = discordgo.MessageFlagsIsComponentsV2
-	edit.Components = &[]discordgo.MessageComponent{discordgo.NewTextDisplay("Updated survey")}
+	edit.Components = &[]discordgo.MessageComponent{builders.NewTextDisplay("Updated survey")}
 	if _, err := s.ChannelMessageEditComplex(edit); err != nil {
 		t.Fatal(err)
 	}

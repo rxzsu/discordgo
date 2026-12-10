@@ -22,7 +22,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/appcmdsync"
 )
 
 // desiredCommands is the wanted command set, declared right in the code.
@@ -73,7 +74,7 @@ func main() {
 		log.Fatalf("Invalid bot parameters: %v", err)
 	}
 
-	report, err := s.ApplicationCommandsSync(*appID, desiredCommands, &discordgo.ApplicationCommandSyncOptions{
+	report, err := appcmdsync.ApplicationCommandsSync(s, *appID, desiredCommands, &appcmdsync.ApplicationCommandSyncOptions{
 		GuildID:       *guildID,
 		DryRun:        *dryRun,
 		DeleteRemoved: *deleteRemoved,
@@ -85,7 +86,7 @@ func main() {
 	printReport(report)
 }
 
-func printReport(report *discordgo.ApplicationCommandSyncReport) {
+func printReport(report *appcmdsync.ApplicationCommandSyncReport) {
 	scope := "global commands"
 	if report.GuildID != "" {
 		scope = "guild " + report.GuildID

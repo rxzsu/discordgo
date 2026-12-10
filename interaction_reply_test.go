@@ -1,15 +1,21 @@
-package discordgo
+package discordgo_test
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 // newReplyTestSession returns a session wired to a test server that records
 // interaction callback requests, plus the recorded request slot.
-func newReplyTestSession(t *testing.T) (s *Session, gotMethod *string, gotPath *string, gotQuery *url.Values, gotBody *map[string]interface{}, cleanup func()) {
+func newReplyTestSession(t *testing.T) (s *discordgo.Session, gotMethod *string, gotPath *string, gotQuery *url.Values, gotBody *map[string]interface{}, cleanup func()) {
 	t.Helper()
 	gotMethod = new(string)
 	gotPath = new(string)
@@ -27,26 +33,26 @@ func newReplyTestSession(t *testing.T) (s *Session, gotMethod *string, gotPath *
 	return
 }
 
-func testInteraction() *Interaction {
-	return &Interaction{ID: "i1", AppID: "app1", Token: "tok", Type: InteractionApplicationCommand}
+func testInteraction() *discordgo.Interaction {
+	return &discordgo.Interaction{ID: "i1", AppID: "app1", Token: "tok", Type: discordgo.InteractionApplicationCommand}
 }
 
 func TestReplyHelpersCallbackBodies(t *testing.T) {
-	embed := NewEmbed().Title("Hello").Build()
-	modal := NewModal("feedback", "Send feedback").
-		AddLabel(NewLabel("Notes").TextInput(NewTextInput("notes")))
+	embed := builders.NewEmbed().Title("Hello").Build()
+	modal := builders.NewModal("feedback", "Send feedback").
+		AddLabel(builders.NewLabel("Notes").TextInput(builders.NewTextInput("notes")))
 
 	tests := []struct {
 		name string
-		call func(s *Session, i *Interaction) error
+		call func(s *discordgo.Session, i *discordgo.Interaction) error
 		// wantData checks the decoded "data" object of the callback body.
 		wantType  float64
 		checkData func(t *testing.T, data map[string]interface{})
 	}{
 		{
 			name:     "Reply",
-			call:     func(s *Session, i *Interaction) error { return s.Reply(i, "plain answer") },
-			wantType: float64(InteractionResponseChannelMessageWithSource),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.Reply(i, "plain answer") },
+			wantType: float64(discordgo.InteractionResponseChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				if data["content"] != "plain answer" {
@@ -59,22 +65,22 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 		},
 		{
 			name:     "ReplyEphemeral",
-			call:     func(s *Session, i *Interaction) error { return s.ReplyEphemeral(i, "just for you") },
-			wantType: float64(InteractionResponseChannelMessageWithSource),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyEphemeral(i, "just for you") },
+			wantType: float64(discordgo.InteractionResponseChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				if data["content"] != "just for you" {
 					t.Fatalf("unexpected content: %v", data["content"])
 				}
-				if data["flags"] != float64(MessageFlagsEphemeral) {
-					t.Fatalf("expected ephemeral flag %d, got %v", MessageFlagsEphemeral, data["flags"])
+				if data["flags"] != float64(discordgo.MessageFlagsEphemeral) {
+					t.Fatalf("expected ephemeral flag %d, got %v", discordgo.MessageFlagsEphemeral, data["flags"])
 				}
 			},
 		},
 		{
 			name:     "ReplyEmbeds",
-			call:     func(s *Session, i *Interaction) error { return s.ReplyEmbeds(i, []*MessageEmbed{embed}) },
-			wantType: float64(InteractionResponseChannelMessageWithSource),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyEmbeds(i, []*discordgo.MessageEmbed{embed}) },
+			wantType: float64(discordgo.InteractionResponseChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				embeds, ok := data["embeds"].([]interface{})
@@ -89,11 +95,11 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 		},
 		{
 			name: "ReplyComponents",
-			call: func(s *Session, i *Interaction) error {
-				row := NewRow().AddButton(NewPrimaryButton("Open", "open-1")).Build()
-				return s.ReplyComponents(i, []MessageComponent{&row})
+			call: func(s *discordgo.Session, i *discordgo.Interaction) error {
+				row := builders.NewRow().AddButton(builders.NewPrimaryButton("Open", "open-1")).Build()
+				return s.ReplyComponents(i, []discordgo.MessageComponent{&row})
 			},
-			wantType: float64(InteractionResponseChannelMessageWithSource),
+			wantType: float64(discordgo.InteractionResponseChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				comps, ok := data["components"].([]interface{})
@@ -101,15 +107,15 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 					t.Fatalf("expected one component, got %v", data["components"])
 				}
 				c := comps[0].(map[string]interface{})
-				if c["type"] != float64(ActionsRowComponent) {
+				if c["type"] != float64(discordgo.ActionsRowComponent) {
 					t.Fatalf("expected actions row, got %v", c)
 				}
 			},
 		},
 		{
 			name:     "ReplyDeferred",
-			call:     func(s *Session, i *Interaction) error { return s.ReplyDeferred(i) },
-			wantType: float64(InteractionResponseDeferredChannelMessageWithSource),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyDeferred(i) },
+			wantType: float64(discordgo.InteractionResponseDeferredChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				if len(data) != 0 {
@@ -119,25 +125,25 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 		},
 		{
 			name:     "ReplyDeferredEphemeral",
-			call:     func(s *Session, i *Interaction) error { return s.ReplyDeferredEphemeral(i) },
-			wantType: float64(InteractionResponseDeferredChannelMessageWithSource),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyDeferredEphemeral(i) },
+			wantType: float64(discordgo.InteractionResponseDeferredChannelMessageWithSource),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
-				if data["flags"] != float64(MessageFlagsEphemeral) {
+				if data["flags"] != float64(discordgo.MessageFlagsEphemeral) {
 					t.Fatalf("expected ephemeral flag, got %v", data["flags"])
 				}
 			},
 		},
 		{
 			name: "ReplyAutocomplete",
-			call: func(s *Session, i *Interaction) error {
-				i.Type = InteractionApplicationCommandAutocomplete
-				return s.ReplyAutocomplete(i, []*ApplicationCommandOptionChoice{
+			call: func(s *discordgo.Session, i *discordgo.Interaction) error {
+				i.Type = discordgo.InteractionApplicationCommandAutocomplete
+				return s.ReplyAutocomplete(i, []*discordgo.ApplicationCommandOptionChoice{
 					{Name: "first", Value: "1"},
 					{Name: "second", Value: "2"},
 				})
 			},
-			wantType: float64(InteractionApplicationCommandAutocompleteResult),
+			wantType: float64(discordgo.InteractionApplicationCommandAutocompleteResult),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				choices, ok := data["choices"].([]interface{})
@@ -152,8 +158,8 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 		},
 		{
 			name:     "ReplyModal",
-			call:     func(s *Session, i *Interaction) error { return s.ReplyModal(i, modal) },
-			wantType: float64(InteractionResponseModal),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) error { return s.ReplyModal(i, modal) },
+			wantType: float64(discordgo.InteractionResponseModal),
 			checkData: func(t *testing.T, data map[string]interface{}) {
 				t.Helper()
 				if data["custom_id"] != "feedback" || data["title"] != "Send feedback" {
@@ -194,18 +200,18 @@ func TestReplyHelpersCallbackBodies(t *testing.T) {
 func TestFollowUpHelpers(t *testing.T) {
 	tests := []struct {
 		name     string
-		call     func(s *Session, i *Interaction) (*Message, error)
+		call     func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error)
 		wantFlag float64
 	}{
 		{
 			name:     "FollowUp",
-			call:     func(s *Session, i *Interaction) (*Message, error) { return s.FollowUp(i, "all done") },
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) { return s.FollowUp(i, "all done") },
 			wantFlag: 0,
 		},
 		{
 			name:     "FollowUpEphemeral",
-			call:     func(s *Session, i *Interaction) (*Message, error) { return s.FollowUpEphemeral(i, "psst") },
-			wantFlag: float64(MessageFlagsEphemeral),
+			call:     func(s *discordgo.Session, i *discordgo.Interaction) (*discordgo.Message, error) { return s.FollowUpEphemeral(i, "psst") },
+			wantFlag: float64(discordgo.MessageFlagsEphemeral),
 		},
 	}
 
@@ -246,8 +252,8 @@ func TestFollowUpData(t *testing.T) {
 	s, gotMethod, gotPath, gotQuery, gotBody, cleanup := newReplyTestSession(t)
 	defer cleanup()
 
-	embed := NewEmbed().Title("Later").Build()
-	msg, err := s.FollowUpData(testInteraction(), &WebhookParams{Embeds: []*MessageEmbed{embed}})
+	embed := builders.NewEmbed().Title("Later").Build()
+	msg, err := s.FollowUpData(testInteraction(), &discordgo.WebhookParams{Embeds: []*discordgo.MessageEmbed{embed}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,14 +277,44 @@ func TestReplyAutocompleteRequiresChoices(t *testing.T) {
 	defer cleanup()
 
 	err := s.ReplyAutocomplete(testInteraction(), nil)
-	if !errors.Is(err, ErrNoAutocompleteChoices) {
-		t.Fatalf("expected ErrNoAutocompleteChoices, got %v", err)
+	if !errors.Is(err, discordgo.ErrNoAutocompleteChoices) {
+		t.Fatalf("expected discordgo.ErrNoAutocompleteChoices, got %v", err)
 	}
-	err = s.ReplyAutocomplete(testInteraction(), []*ApplicationCommandOptionChoice{})
-	if !errors.Is(err, ErrNoAutocompleteChoices) {
-		t.Fatalf("expected ErrNoAutocompleteChoices for empty slice, got %v", err)
+	err = s.ReplyAutocomplete(testInteraction(), []*discordgo.ApplicationCommandOptionChoice{})
+	if !errors.Is(err, discordgo.ErrNoAutocompleteChoices) {
+		t.Fatalf("expected discordgo.ErrNoAutocompleteChoices for empty slice, got %v", err)
 	}
 	if *gotMethod != "" {
 		t.Fatalf("no request must be made for empty choices, got %s", *gotMethod)
 	}
 }
+
+type replyRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f replyRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func newFeatureTestSession(t *testing.T, h http.Handler) (*discordgo.Session, func()) {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	s, err := discordgo.New("Bot test")
+	if err != nil {
+		srv.Close()
+		t.Fatal(err)
+	}
+	base := srv.Client().Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	targetHost := strings.TrimPrefix(srv.URL, "http://")
+	s.Client = &http.Client{
+		Transport: replyRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+			clone := r.Clone(r.Context())
+			clone.URL.Scheme = "http"
+			clone.URL.Host = targetHost
+			clone.URL.Path = strings.TrimPrefix(clone.URL.Path, "/api/v"+discordgo.APIVersion)
+			return base.RoundTrip(clone)
+		}),
+	}
+	return s, srv.Close
+}
+func decodeFeatureTestBody(t *testing.T, r *http.Request) map[string]interface{} { t.Helper(); var m map[string]interface{}; if err := json.NewDecoder(r.Body).Decode(&m); err != nil { t.Fatal(err) }; return m }

@@ -124,6 +124,6 @@ func (s *Session) ReplyAutocomplete(interaction *Interaction, choices []*Applica
 }
 
 // ReplyModal responds to an interaction with a modal built with NewModal.
-func (s *Session) ReplyModal(interaction *Interaction, modal *ModalBuilder, options ...RequestOption) error {
+func (s *Session) ReplyModal(interaction *Interaction, modal interface{ Build() *InteractionResponse }, options ...RequestOption) error {
 	return s.InteractionRespond(interaction, modal.Build(), options...)
 }

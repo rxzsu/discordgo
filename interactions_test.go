@@ -66,3 +66,18 @@ func TestVerifyInteraction(t *testing.T) {
 		}
 	})
 }
+
+func TestInteractionAuthor(t *testing.T) {
+	var nilI *Interaction
+	if nilI.Author() != nil {
+		t.Fatal("expected nil for nil interaction")
+	}
+	dm := &Interaction{User: &User{ID: "u-dm"}}
+	if got := dm.Author(); got == nil || got.ID != "u-dm" {
+		t.Fatalf("dm Author() = %+v, want u-dm", got)
+	}
+	guild := &Interaction{Member: &Member{User: &User{ID: "u-guild"}}, User: &User{ID: "u-fallback"}}
+	if got := guild.Author(); got == nil || got.ID != "u-guild" {
+		t.Fatalf("guild Author() = %+v, want u-guild", got)
+	}
+}

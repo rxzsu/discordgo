@@ -8,7 +8,7 @@ import (
 	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v3/pkg/media"
 	"github.com/pion/webrtc/v3/pkg/media/oggwriter"
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Variables used for command line parameters

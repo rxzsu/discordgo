@@ -28,7 +28,7 @@ func TestRequestTimeoutIncludesBucketWait(t *testing.T) {
 	s, _ := New("")
 	b := s.Ratelimiter.GetBucket("timeout")
 	b.Remaining = 0
-	b.reset = time.Now().Add(200 * time.Millisecond)
+	b.SetReset(time.Now().Add(200 * time.Millisecond))
 	calls := 0
 	s.Client = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		calls++

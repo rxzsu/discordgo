@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 // Variables used for command line parameters

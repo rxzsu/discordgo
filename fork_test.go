@@ -145,7 +145,7 @@ func TestLockBucketContextCancelled(t *testing.T) {
 	r := NewRatelimiter()
 	b := r.GetBucket("test-bucket")
 	b.Remaining = 0
-	b.reset = time.Now().Add(time.Second)
+	b.SetReset(time.Now().Add(time.Second))
 
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {

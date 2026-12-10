@@ -2,7 +2,7 @@
 // builders_components.go) together with the compile-time type-safe event
 // handlers from typed.go (AddHandlerTyped / AddHandlerOnceTyped).
 //
-// It sends a message assembled with NewMessage / NewEmbed / NewRow and the
+// It sends a message assembled with builders.NewMessage / builders.NewEmbed / builders.NewRow and the
 // button / select-menu builders, then answers the component interactions
 // with the one-line Reply* helpers from interaction_reply.go.
 //
@@ -20,7 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
 )
 
 // demoCommand triggers the demo message from any channel.
@@ -97,8 +98,8 @@ func onInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
 		}
 	case "builders:select":
 		// Answer with components built inline through ReplyComponents...
-		row := discordgo.NewRow().
-			AddButton(discordgo.NewSecondaryButton("Thanks!", "builders:thanks")).
+		row := builders.NewRow().
+			AddButton(builders.NewSecondaryButton("Thanks!", "builders:thanks")).
 			Build()
 		if err := s.ReplyComponents(i.Interaction, []discordgo.MessageComponent{row}); err != nil {
 			log.Printf("Cannot reply: %v", err)
@@ -118,7 +119,7 @@ func onInteractionCreate(s *discordgo.Session, i *discordgo.InteractionCreate) {
 }
 
 // sendDemoMessage sends the demo message built entirely with the fluent
-// builders. MessageBuilder.Send builds the message and posts it with
+// builders. builders.MessageBuilder.Send builds the message and posts it with
 // ChannelMessageSendComplex; the Build() result is a regular *MessageSend,
 // so it can be passed to any existing API function as well.
 func sendDemoMessage(s *discordgo.Session, channelID string) {
@@ -130,27 +131,27 @@ func sendDemoMessage(s *discordgo.Session, channelID string) {
 	log.Printf("Builders demo sent to channel %s (message %s)", channelID, msg.ID)
 }
 
-// buildDemoMessage assembles the demo message: an embed from EmbedBuilder,
+// buildDemoMessage assembles the demo message: an embed from builders.EmbedBuilder,
 // a row of colored buttons and a row with a multi-select menu.
-func buildDemoMessage() *discordgo.MessageBuilder {
-	embed := discordgo.NewEmbed().
+func buildDemoMessage() *builders.MessageBuilder {
+	embed := builders.NewEmbed().
 		Title("discordgo builders").
-		Description("This message was assembled with the fluent builders: NewMessage, NewEmbed, NewRow and friends.").
+		Description("This message was assembled with the fluent builders: builders.NewMessage, builders.NewEmbed, builders.NewRow and friends.").
 		Color(0x5865F2).
 		Field("Buttons", "Click one - the interaction is answered with ReplyEphemeral / ReplyComponents.", true).
 		Field("Select menu", "Pick your favorite languages (multi-select).", true).
-		Footer("github.com/rxzsu/discordgo", "").
+		Footer("github.com/rxzsu/discordgo/v2", "").
 		Timestamp(time.Now()).
 		Build()
 
-	buttons := discordgo.NewRow().
-		AddButton(discordgo.NewPrimaryButton("Primary", "builders:primary")).
-		AddButton(discordgo.NewSuccessButton("Success", "builders:success")).
-		AddButton(discordgo.NewDangerButton("Danger", "builders:danger")).
-		AddButton(discordgo.NewLinkButton("Docs", "https://discord.com/developers/docs/interactions/message-components"))
+	buttons := builders.NewRow().
+		AddButton(builders.NewPrimaryButton("Primary", "builders:primary")).
+		AddButton(builders.NewSuccessButton("Success", "builders:success")).
+		AddButton(builders.NewDangerButton("Danger", "builders:danger")).
+		AddButton(builders.NewLinkButton("Docs", "https://discord.com/developers/docs/interactions/message-components"))
 
-	menu := discordgo.NewRow().
-		AddMenu(discordgo.NewSelectMenu("builders:select").
+	menu := builders.NewRow().
+		AddMenu(builders.NewSelectMenu("builders:select").
 			Placeholder("Favorite languages").
 			MinValues(1).
 			MaxValues(2).
@@ -158,7 +159,7 @@ func buildDemoMessage() *discordgo.MessageBuilder {
 			OptionDesc("Rust", "rust", "Fearless concurrency").
 			OptionDesc("Python", "python", "Quick to prototype"))
 
-	return discordgo.NewMessage().
+	return builders.NewMessage().
 		Content("Builders demo:").
 		Embed(embed).
 		AddRow(buttons).

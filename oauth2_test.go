@@ -4,7 +4,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 )
 
 func ExampleApplication() {

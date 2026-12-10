@@ -685,3 +685,14 @@ type MessageInteractionMetadata struct {
 	// NOTE: present only on modal submit interactions.
 	TriggeringInteractionMetadata *MessageInteractionMetadata `json:"triggering_interaction_metadata,omitempty"`
 }
+
+// ChannelMessageForward forwards a message from sourceChannelID to channelID.
+func (s *Session) ChannelMessageForward(channelID, sourceChannelID, messageID string, options ...RequestOption) (*Message, error) {
+	return s.ChannelMessageSendComplex(channelID, &MessageSend{
+		Reference: &MessageReference{
+			Type:      MessageReferenceTypeForward,
+			ChannelID: sourceChannelID,
+			MessageID: messageID,
+		},
+	}, options...)
+}

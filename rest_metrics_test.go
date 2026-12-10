@@ -50,7 +50,8 @@ func TestRESTMetricsIncludeRetriesAndRateLimits(t *testing.T) {
 func TestRESTMetricsReportBucketCancellation(t *testing.T) {
 	s, _ := New("")
 	b := s.Ratelimiter.GetBucket("wait")
-	b.Remaining, b.reset = 0, time.Now().Add(time.Second)
+	b.Remaining = 0
+	b.SetReset(time.Now().Add(time.Second))
 	var record RESTRequestMetrics
 	called := 0
 	s.RequestObserver = func(m RESTRequestMetrics) { record = m; called++ }

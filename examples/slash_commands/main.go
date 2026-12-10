@@ -10,7 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/locales"
 )
 
 // Bot parameters
@@ -61,34 +62,34 @@ var (
 			Name:        "localized-command",
 			Description: "Localized command. Description and name may vary depending on the Language setting",
 			NameLocalizations: &map[discordgo.Locale]string{
-				discordgo.ChineseCN: "本地化的命令",
+				locales.ChineseCN: "本地化的命令",
 			},
 			DescriptionLocalizations: &map[discordgo.Locale]string{
-				discordgo.ChineseCN: "这是一个本地化的命令",
+				locales.ChineseCN: "这是一个本地化的命令",
 			},
 			Options: []*discordgo.ApplicationCommandOption{
 				{
 					Name:        "localized-option",
 					Description: "Localized option. Description and name may vary depending on the Language setting",
 					NameLocalizations: map[discordgo.Locale]string{
-						discordgo.ChineseCN: "一个本地化的选项",
+						locales.ChineseCN: "一个本地化的选项",
 					},
 					DescriptionLocalizations: map[discordgo.Locale]string{
-						discordgo.ChineseCN: "这是一个本地化的选项",
+						locales.ChineseCN: "这是一个本地化的选项",
 					},
 					Type: discordgo.ApplicationCommandOptionInteger,
 					Choices: []*discordgo.ApplicationCommandOptionChoice{
 						{
 							Name: "First",
 							NameLocalizations: map[discordgo.Locale]string{
-								discordgo.ChineseCN: "一的",
+								locales.ChineseCN: "一的",
 							},
 							Value: 1,
 						},
 						{
 							Name: "Second",
 							NameLocalizations: map[discordgo.Locale]string{
-								discordgo.ChineseCN: "二的",
+								locales.ChineseCN: "二的",
 							},
 							Value: 2,
 						},
@@ -249,7 +250,7 @@ var (
 		},
 		"localized-command": func(s *discordgo.Session, i *discordgo.InteractionCreate) {
 			responses := map[discordgo.Locale]string{
-				discordgo.ChineseCN: "你好！ 这是一个本地化的命令",
+				locales.ChineseCN: "你好！ 这是一个本地化的命令",
 			}
 			response := "Hi! This is a localized message"
 			if r, ok := responses[i.Locale]; ok {

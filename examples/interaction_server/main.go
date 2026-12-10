@@ -29,7 +29,9 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
+	"github.com/rxzsu/discordgo/v2/builders"
+	"github.com/rxzsu/discordgo/v2/webhookserver"
 )
 
 // The commands this example serves. They must be registered with Discord
@@ -55,7 +57,7 @@ func main() {
 		log.Fatal("DISCORD_TOKEN is not set")
 	}
 
-	publicKey, err := discordgo.InteractionPublicKeyFromHex(publicKeyHex)
+	publicKey, err := webhookserver.InteractionPublicKeyFromHex(publicKeyHex)
 	if err != nil {
 		log.Fatalf("Invalid INTERACTIONS_PUBLIC_KEY: %v", err)
 	}
@@ -86,7 +88,7 @@ func main() {
 	// InteractionServer is a plain http.Handler: it verifies the Ed25519
 	// signature of every request, answers the PING handshake and dispatches
 	// interactions to the registered handlers.
-	is := discordgo.NewInteractionServer(publicKey).
+	is := webhookserver.NewInteractionServer(publicKey).
 		OnApplicationCommand(onApplicationCommand(s)).
 		OnComponent(onComponent)
 
@@ -125,7 +127,7 @@ func main() {
 // body, or nil when the response is sent over REST instead (the server then
 // answers 204 No Content and Discord accepts the REST callback as the reply,
 // as long as it happens within three seconds).
-func onApplicationCommand(s *discordgo.Session) discordgo.InteractionHandler {
+func onApplicationCommand(s *discordgo.Session) webhookserver.InteractionHandler {
 	return func(i *discordgo.Interaction) *discordgo.InteractionResponse {
 		switch i.ApplicationCommandData().Name {
 		case "hello":
@@ -144,12 +146,12 @@ func onApplicationCommand(s *discordgo.Session) discordgo.InteractionHandler {
 				Data: &discordgo.InteractionResponseData{
 					Content: "Pick a button, any button:",
 					Components: []discordgo.MessageComponent{
-						discordgo.NewRow().
-							AddButton(discordgo.NewPrimaryButton("Say hi", "panel:hi")).
-							AddButton(discordgo.NewDangerButton("Boom", "panel:boom")).
+						builders.NewRow().
+							AddButton(builders.NewPrimaryButton("Say hi", "panel:hi")).
+							AddButton(builders.NewDangerButton("Boom", "panel:boom")).
 							Build(),
-						discordgo.NewRow().
-							AddButton(discordgo.NewLinkButton("Discord docs", "https://discord.com/developers/docs")).
+						builders.NewRow().
+							AddButton(builders.NewLinkButton("Discord docs", "https://discord.com/developers/docs")).
 							Build(),
 					},
 				},
@@ -164,9 +166,9 @@ func onApplicationCommand(s *discordgo.Session) discordgo.InteractionHandler {
 func onComponent(i *discordgo.Interaction) *discordgo.InteractionResponse {
 	switch i.MessageComponentData().CustomID {
 	case "panel:hi":
-		return ephemeral("Hey again, " + userName(i) + "! This button was built with NewPrimaryButton.")
+		return ephemeral("Hey again, " + userName(i) + "! This button was built with builders.NewPrimaryButton.")
 	case "panel:boom":
-		return ephemeral("Boom! 💥 That was NewDangerButton.")
+		return ephemeral("Boom! 💥 That was builders.NewDangerButton.")
 	}
 	return nil
 }

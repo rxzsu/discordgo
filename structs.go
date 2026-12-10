@@ -14,6 +14,7 @@ package discordgo
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/rxzsu/discordgo/v2/ratelimit"
 	"fmt"
 	"io"
 	"net/http"
@@ -1729,7 +1730,7 @@ func (t *TooManyRequests) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	delay, err := durationFromSeconds(u.RetryAfter)
+	delay, err := ratelimit.DurationFromSeconds(u.RetryAfter)
 	if err != nil {
 		return err
 	}

@@ -8,7 +8,7 @@ import (
 	"net/url"
 
 	"github.com/joho/godotenv"
-	"github.com/rxzsu/discordgo"
+	"github.com/rxzsu/discordgo/v2"
 	"golang.org/x/oauth2"
 )
 

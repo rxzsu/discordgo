@@ -1,11 +1,10 @@
-module github.com/rxzsu/discordgo
+module github.com/rxzsu/discordgo/v2
 
 go 1.27.4
 
 require (
-	github.com/bytedance/sonic v1.15.5
-	github.com/coder/websocket v1.8.15
-	github.com/goccy/go-json v0.12.0
+	github.com/bytedance/sonic v1.16.0
+	github.com/coder/websocket v1.8.16
 )
 
 require (
