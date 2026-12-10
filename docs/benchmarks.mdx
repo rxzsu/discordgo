@@ -1,31 +1,97 @@
 ---
-title: "Benchmarks: Fork vs Upstream"
-description: "Head-to-head performance and memory comparison between rxzsu/discordgo and bwmarrin/discordgo."
+title: "Benchmarks: Fork vs Upstream and Other Libraries"
+description: "Head-to-head performance and memory comparison between rxzsu/discordgo, bwmarrin/discordgo and other Go Discord libraries."
 ---
 
-# Fork vs Upstream (`bwmarrin/discordgo`)
+# Benchmarks
 
-All benchmarks were run head-to-head on the same machine (`AMD Ryzen 5 5600X`, `windows/amd64`, `-count=3` medians) using the default `encoding/json` codec.
+This page documents the performance of `rxzsu/discordgo` relative to upstream
+`bwmarrin/discordgo` and to the other widely used Go Discord libraries.
 
-## Results
+## Methodology
+
+- **Machine:** `AMD Ryzen 5 5600X` (12 threads), `windows/amd64`.
+- **Toolchain:** Go 1.27.5.
+- **Codec:** default `encoding/json` (no build tags).
+- **Command:** `go test -run '^$' -bench <name> -benchmem -count 5`.
+- **Values:** medians of five runs; memory is `B/op` and `allocs/op`.
+- **Versions:** fork `master` (v2 module), upstream `v0.29.0`,
+  `andersfylling/disgord v0.36.2`, `disgoorg/disgo v0.20.0`,
+  `diamondburned/arikawa/v3 v3.6.0`.
+- **REST benchmarks** use an in-process stub `http.RoundTripper`; no network,
+  no artificial rate-limit delays.
+
+## Fork vs upstream (`bwmarrin/discordgo`)
 
 | Benchmark | `rxzsu/discordgo` (fork) | `bwmarrin/discordgo` (upstream) | Speedup / Savings |
 |---|---:|---:|---:|
-| `OnEventCompressed` (zlib gateway event) | **2,954 ns** · 1,378 B · 8 allocs | 12,973 ns · 42,850 B · 23 allocs | **4.39× faster**, **31× less memory** |
-| `RequestPathWithBody` (8 KiB REST + headers) | **3,820 ns** · 11,752 B · 24 allocs | 9,654 ns · 21,304 B · 42 allocs | **2.53× faster**, **−45% memory** |
-| `GetBucketConcurrent` (12-thread rate limiter) | **37.20 ns** · 48 B · 1 alloc | 93.21 ns · 48 B · 1 alloc | **2.51× faster** (16 shards) |
-| `OnEventDispatch` (text `MESSAGE_CREATE`) | **2,475 ns** · 1,377 B · 8 allocs | 4,334 ns · 2,203 B · 18 allocs | **1.75× faster**, **−56% allocs** |
-| `RequestPathNoOpts` (empty REST request) | **1,543 ns** · 2,280 B · 16 allocs | 1,949 ns · 2,488 B · 25 allocs | **1.26× faster**, **−36% allocs** |
-| `StateMessageAdd` (message state cache) | **154.4 ns** · 484 B · 2 allocs | 181.9 ns · 460 B · 3 allocs | **1.18× faster**, **−1 alloc** |
-| `GetBucketSerial` (single-thread rate limiter) | 41.46 ns · 0 B · 0 allocs | **11.30 ns** · 0 B · 0 allocs | Upstream 3.67× faster uncontended (fork hashes into 16 shards) |
+| `OnEventCompressed` (zlib gateway event) | **2,646 ns** · 1,378 B · 8 allocs | 13,334 ns · 42,802 B · 23 allocs | **5.04× faster**, **31× less memory** |
+| `RequestPathWithBody` (8 KiB REST + headers) | **3,457 ns** · 11,752 B · 24 allocs | 6,714 ns · 21,304 B · 42 allocs | **1.94× faster**, **−45% memory** |
+| `OnEventDispatch` (text `MESSAGE_CREATE`) | **2,368 ns** · 1,377 B · 8 allocs | 3,496 ns · 2,155 B · 18 allocs | **1.48× faster**, **−56% allocs** |
+| `RequestPathNoOpts` (empty REST request) | **1,267 ns** · 2,280 B · 16 allocs | 1,809 ns · 2,488 B · 25 allocs | **1.43× faster**, **−36% allocs** |
+| `GetBucketConcurrent` (12-thread rate limiter) | **76.4 ns** · 48 B · 1 alloc | 93.1 ns · 48 B · 1 alloc | **1.22× faster** (16 shards) |
+| `StateMessageAdd` (message state cache) | **167 ns** · 484 B · 2 allocs | 170 ns · 460 B · 3 allocs | ~equal time, **−1 alloc** |
+| `GetBucketSerial` (single-thread rate limiter) | 11.4 ns · 0 B · 0 allocs | **10.9 ns** · 0 B · 0 allocs | Upstream ~5% faster uncontended |
+| `BucketIDFromURL` vs `strings.SplitN` | **4.08 ns** · 0 B · 0 allocs | 25.7 ns · 32 B · 1 alloc | **6.3× faster**, allocation-free |
+| `JSON MessageCreate` decode | 12,906 ns · 2,618 B · 30 allocs | **12,870 ns** · 2,458 B · 30 allocs | ~equal time, +160 B (larger struct) |
 
 <p align="center">
-  <img src="./img/benchmarks.svg" alt="rxzsu/discordgo vs bwmarrin/discordgo benchmarks" width="100%" />
+  <img src="./img/benchmarks_v2.svg" alt="rxzsu/discordgo vs bwmarrin/discordgo benchmarks" width="100%" />
 </p>
+
+## Other Go Discord libraries
+
+The gateway event path is library-specific, so the fair cross-library
+comparison is **JSON decoding of the same 1.2 KB `MESSAGE_CREATE` payload**
+into each library's message/event type with `encoding/json`:
+
+| Library | Decode ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| `diamondburned/arikawa/v3` | **8,750** | 2,027 | 17 |
+| `andersfylling/disgord` | 11,700 | **1,676** | 26 |
+| `disgoorg/disgo` | 12,650 | 2,788 | 25 |
+| `bwmarrin/discordgo` (upstream) | 12,830 | 2,458 | 30 |
+| `rxzsu/discordgo` (fork) | 12,900 | 2,618 | 30 |
+
+The fork is on par with upstream: the small difference is struct size (the
+fork carries additional fields such as Components V2 and poll data), not a
+slower decoder. Arikawa wins here through leaner types and custom parsing.
+The fork's main advantages are on the **event dispatch and REST paths**,
+which are not directly comparable across libraries.
 
 ## Where the gains come from
 
-- **Compressed gateway events (`OnEventCompressed`)**: reuses decompression buffers instead of allocating ~42 KiB per zlib frame.
-- **REST path (`RequestPathWithBody`, `RequestPathNoOpts`)**: pre-sized body reads and allocation-free `BucketIDFromURL` (**4.39 ns / 0 allocs** vs `26.45 ns / 1 alloc` for `strings.SplitN`).
-- **Concurrent rate limiter (`GetBucketConcurrent`)**: 16 independent lock shards prevent a single mutex from serializing REST traffic across channels.
-- **JSON acceleration**: pass `-tags goccy` for an additional **−61%** decode latency on 4.2 KB gateway events.
+- **Compressed gateway events (`OnEventCompressed`)**: reuses decompression
+  buffers instead of allocating ~42 KiB per zlib frame.
+- **REST path (`RequestPathWithBody`, `RequestPathNoOpts`)**: pre-sized body
+  reads and allocation-free `BucketIDFromURL` (**4.08 ns / 0 allocs** vs
+  `25.7 ns / 1 alloc` for `strings.SplitN`).
+- **Event dispatch (`OnEventDispatch`)**: no eager payload-to-string copy for
+  debug logging, so each event costs 8 allocations instead of 18.
+- **Concurrent rate limiter (`GetBucketConcurrent`)**: 16 independent lock
+  shards keep channels from serializing on one mutex; the gain depends on
+  contention and is modest (~1.2×) in the 12-thread benchmark.
+- **JSON acceleration**: pass `-tags sonic` for faster marshaling and large
+  payload decoding; the default stdlib codec is already competitive on small
+  events (see the performance-tuning section in the README).
+
+## Reproducing
+
+The fork-vs-upstream numbers come from benchmarks in `bench_test.go` and an
+identical file added to a checkout of upstream `v0.29.0`. The cross-library
+numbers come from a throwaway module that imports all five libraries:
+
+```sh
+cd "$(mktemp -d)"
+go mod init discordbench
+go get github.com/bwmarrin/discordgo@v0.29.0 \
+       github.com/andersfylling/disgord@v0.36.2 \
+       github.com/disgoorg/disgo@v0.20.0 \
+       github.com/diamondburned/arikawa/v3@v3.6.0
+go mod edit -replace github.com/rxzsu/discordgo/v2=/path/to/discordgo
+# add json_bench_test.go that unmarshals the same payload into each type
+go test -run '^$' -bench . -benchmem -count 5
+```
+
+Benchmark numbers vary with CPU, scheduler and Go version; compare only runs
+made on the same machine in the same session.

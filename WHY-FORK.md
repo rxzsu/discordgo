@@ -34,10 +34,12 @@ those and adds capabilities upstream lacks.
 
 ## Measured performance (benchmarks in `bench_test.go`)
 
-- Rate limit bucket key: **4.9ns / 0 allocs** vs upstream's 26.6ns / 1
-  alloc per REST request (5.4× faster, allocation-free).
-- Gateway event dispatch: **3171ns / 8 allocs** vs upstream's
-  3760ns / 15 allocs (~16% faster, ~47% fewer allocations per event).
+- Rate limit bucket key: **4.1ns / 0 allocs** vs upstream's 25.7ns / 1
+  alloc per REST request (6.3× faster, allocation-free).
+- Gateway event dispatch: **2368ns / 8 allocs** vs upstream's
+  3496ns / 18 allocs (1.48× faster, 56% fewer allocations per event).
+- Compressed gateway events: **2646ns / 1.4KB** vs upstream's
+  13334ns / 42.8KB (5× faster, 31× less memory per zlib frame).
 - Every gateway event in upstream copies the raw payload into a string
   for debug logging *before* checking the log level; the fork does not.
 - Plug in `bytedance/sonic` (`-tags sonic`) or another fast JSON via the `Marshal`/`Unmarshal`
