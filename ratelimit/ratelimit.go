@@ -86,9 +86,9 @@ func (r *RateLimiter) shardFor(key string) *rateLimitShard {
 func (r *RateLimiter) GetBucket(key string) *Bucket {
 	shard := r.shardFor(key)
 	shard.Lock()
-	defer shard.Unlock()
 
 	if bucket, ok := shard.buckets[key]; ok {
+		shard.Unlock()
 		return bucket
 	}
 
@@ -105,6 +105,7 @@ func (r *RateLimiter) GetBucket(key string) *Bucket {
 			delete(shard.retired, key)
 			shard.buckets[key] = b
 			b.retired.Store(false)
+			shard.Unlock()
 			return b
 		}
 		delete(shard.retired, key)
@@ -125,6 +126,7 @@ func (r *RateLimiter) GetBucket(key string) *Bucket {
 	}
 
 	shard.buckets[key] = b
+	shard.Unlock()
 	return b
 }
 

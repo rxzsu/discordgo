@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+    <linearGradient id="v2Grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="v1Grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1120" height="760" fill="#ffffff"/>
+
+  <text x="48" y="54" fill="#0f172a" font-size="26" font-weight="800" letter-spacing="-0.5">rxzsu/discordgo v2.0 vs v1.10.3 vs Upstream</text>
+  <text x="48" y="80" fill="#64748b" font-size="14" font-weight="500">AMD Ryzen 5 5600X · Go 1.27.5 · Lower is better (ns/op)</text>
+  <line x1="48" y1="96" x2="1072" y2="96" stroke="#f1f5f9" stroke-width="1.5"/>
+
+  <!-- Card 1: Speed Comparison -->
+  <rect x="48" y="114" width="1024" height="390" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#cardShadow)"/>
+  <text x="76" y="150" fill="#0f172a" font-size="17" font-weight="700">1. Performance (ns/op)</text>
+
+  <!-- Legend -->
+  <rect x="650" y="135" width="12" height="12" rx="3" fill="url(#v2Grad)"/>
+  <text x="670" y="146" fill="#4f46e5" font-size="12.5" font-weight="700">v2.0 (current)</text>
+  <rect x="785" y="135" width="12" height="12" rx="3" fill="url(#v1Grad)"/>
+  <text x="805" y="146" fill="#0284c7" font-size="12.5" font-weight="600">v1.10.3</text>
+  <rect x="890" y="135" width="12" height="12" rx="3" fill="#cbd5e1"/>
+  <text x="910" y="146" fill="#64748b" font-size="12.5" font-weight="500">bwmarrin (orig)</text>
+
+  <!-- Gridlines -->
+  <line x1="290" y1="170" x2="290" y2="480" stroke="#e2e8f0" stroke-width="1"/>
+  <line x1="430" y1="170" x2="430" y2="480" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="570" y1="170" x2="570" y2="480" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="710" y1="170" x2="710" y2="480" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="850" y1="170" x2="850" y2="480" stroke="#f1f5f9" stroke-width="1" stroke-dasharray="4 4"/>
+
+  <!-- OnEventDispatch -->
+  <text x="76" y="198" fill="#1e293b" font-size="14" font-weight="600">OnEventDispatch</text>
+  <rect x="290" y="180" width="199" height="16" rx="4" fill="url(#v2Grad)"/>
+  <text x="499" y="193" fill="#4f46e5" font-size="12.5" font-weight="700">2,348 ns/op · 8 allocs</text>
+  <rect x="945" y="178" width="96" height="22" rx="11" fill="#ede9fe"/>
+  <text x="993" y="193" text-anchor="middle" fill="#6d28d9" font-size="11.5" font-weight="700">2.81× faster</text>
+  <rect x="290" y="200" width="270" height="16" rx="4" fill="url(#v1Grad)"/>
+  <text x="570" y="213" fill="#0284c7" font-size="12.5" font-weight="500">3,183 ns/op · 8 allocs</text>
+  <rect x="290" y="220" width="560" height="16" rx="4" fill="#cbd5e1"/>
+  <text x="860" y="233" fill="#64748b" font-size="12.5" font-weight="500">6,603 ns/op · 22 allocs</text>
+
+  <!-- GetBucketSerial -->
+  <text x="76" y="294" fill="#1e293b" font-size="14" font-weight="600">GetBucketSerial</text>
+  <rect x="290" y="276" width="152" height="16" rx="4" fill="url(#v2Grad)"/>
+  <text x="452" y="289" fill="#4f46e5" font-size="12.5" font-weight="700">11.27 ns/op · 0 allocs</text>
+  <rect x="945" y="274" width="96" height="22" rx="11" fill="#ede9fe"/>
+  <text x="993" y="289" text-anchor="middle" fill="#6d28d9" font-size="11.5" font-weight="700">2.30× vs v1</text>
+  <rect x="290" y="296" width="350" height="16" rx="4" fill="url(#v1Grad)"/>
+  <text x="650" y="309" fill="#0284c7" font-size="12.5" font-weight="500">25.92 ns/op · 0 allocs</text>
+  <rect x="290" y="316" width="152" height="16" rx="4" fill="#cbd5e1"/>
+  <text x="452" y="329" fill="#64748b" font-size="12.5" font-weight="500">11.30 ns/op (unsharded)</text>
+
+  <!-- MultipartPNG/1 -->
+  <text x="76" y="390" fill="#1e293b" font-size="14" font-weight="600">MultipartPNG/1</text>
+  <rect x="290" y="372" width="371" height="18" rx="4" fill="url(#v2Grad)"/>
+  <text x="671" y="386" fill="#4f46e5" font-size="12.5" font-weight="700">49,185 ns/op · 52 allocs</text>
+  <rect x="945" y="370" width="96" height="22" rx="11" fill="#ede9fe"/>
+  <text x="993" y="385" text-anchor="middle" fill="#6d28d9" font-size="11.5" font-weight="700">+34% faster</text>
+  <rect x="290" y="396" width="560" height="18" rx="4" fill="url(#v1Grad)"/>
+  <text x="860" y="410" fill="#0284c7" font-size="12.5" font-weight="500">74,244 ns/op · 55 allocs (v1.10.1)</text>
+
+  <!-- Card 2: Architecture & Weight -->
+  <rect x="48" y="524" width="1024" height="190" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" filter="url(#cardShadow)"/>
+  <text x="76" y="560" fill="#0f172a" font-size="17" font-weight="700">2. Architecture, Weight &amp; Dependencies (v2.0 vs v1.10.3)</text>
+
+  <text x="76" y="600" fill="#1e293b" font-size="14" font-weight="600">Modular Packages:</text>
+  <text x="290" y="600" fill="#4f46e5" font-size="14" font-weight="700">12 packages</text>
+  <text x="430" y="600" fill="#64748b" font-size="13">(vs 1 monolith package in v1.10.3)</text>
+
+  <text x="76" y="635" fill="#1e293b" font-size="14" font-weight="600">Direct Dependencies:</text>
+  <text x="290" y="635" fill="#059669" font-size="14" font-weight="700">2 required/opt-in</text>
+  <text x="430" y="635" fill="#64748b" font-size="13">(dropped slower goccy/go-json; coder/websocket v1.8.16, sonic v1.16.0)</text>
+
+  <text x="76" y="670" fill="#1e293b" font-size="14" font-weight="600">Stripped Binary (pingpong):</text>
+  <text x="290" y="670" fill="#2563eb" font-size="14" font-weight="700">7.82 MB</text>
+  <text x="430" y="670" fill="#64748b" font-size="13">(windows/amd64, go build -ldflags="-s -w")</text>
+
+  <text x="48" y="742" fill="#94a3b8" font-size="12">Generated from live go test -benchmem runs · github.com/rxzsu/discordgo</text>
+</svg>
