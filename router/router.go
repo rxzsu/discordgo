@@ -1,8 +1,6 @@
 package router
 
 import (
-	"strings"
-
 	"github.com/rxzsu/discordgo"
 )
 
@@ -100,7 +98,7 @@ func (r *Router) HandleInteraction(s *discordgo.Session, i *discordgo.Interactio
 
 func matchPrefix(list []prefixHandler, id string) HandlerFunc {
 	for _, item := range list {
-		if strings.HasPrefix(id, item.prefix) {
+		if _, ok := matchPattern(item.prefix, id); ok {
 			return item.handler
 		}
 	}

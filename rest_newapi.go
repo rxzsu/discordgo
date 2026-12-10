@@ -1,6 +1,9 @@
 package discordgo
 
-import "net/http"
+import (
+	"bytes"
+	"net/http"
+)
 
 // ChannelVoiceStatusSet sets the voice status of a voice channel.
 // Pass an empty status to clear it.
@@ -23,4 +26,18 @@ func (s *Session) ChannelSendSoundboardSound(channelID string, params *SendSound
 	endpoint := EndpointChannel(channelID) + "/send-soundboard-sound"
 	_, err := s.RequestWithBucketID(http.MethodPost, endpoint, params, endpoint, options...)
 	return err
+}
+
+// SendPNG sends an in-memory PNG byte slice to channelID without requiring
+// manual File/bytes.NewReader boilerplate.
+func (s *Session) SendPNG(channelID, filename string, png []byte, options ...RequestOption) (*Message, error) {
+	return s.ChannelMessageSendComplex(channelID, &MessageSend{
+		Files: []*File{
+			{
+				Name:        filename,
+				ContentType: "image/png",
+				Reader:      bytes.NewReader(png),
+			},
+		},
+	}, options...)
 }
