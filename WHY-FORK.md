@@ -36,14 +36,25 @@ those and adds capabilities upstream lacks.
 
 - Rate limit bucket key: **4.1ns / 0 allocs** vs upstream's 25.7ns / 1
   alloc per REST request (6.3× faster, allocation-free).
-- Gateway event dispatch: **2368ns / 8 allocs** vs upstream's
-  3496ns / 18 allocs (1.48× faster, 56% fewer allocations per event).
-- Compressed gateway events: **2646ns / 1.4KB** vs upstream's
-  13334ns / 42.8KB (5× faster, 31× less memory per zlib frame).
-- Every gateway event in upstream copies the raw payload into a string
-  for debug logging *before* checking the log level; the fork does not.
-- Plug in `bytedance/sonic` (`-tags sonic`) or another fast JSON via the `Marshal`/`Unmarshal`
-  hooks for up to 4× faster JSON marshaling (documented in README).
+- Lock-free gateway dispatch (`handlersSnapshot` + CAS `onceSnapshot` +
+  `onceCount` fast path): **18.5–20.2ns** on `DispatchGoroutine` /
+  `DispatchWorkerPool` (down from ~29–30ns, ~35% faster).
+- Gateway event dispatch (`OnEventDispatch`): **2,185–2,338ns / 6 allocs**
+  vs upstream's 3,496ns / 18 allocs (**~1.5× faster, −67% allocs**).
+- Compressed gateway events (`OnEventCompressed`): **2,432–2,509ns / 1.3KB / 6 allocs**
+  vs upstream's 13,334ns / 42.8KB (**~5.3× faster, 32× less memory per zlib frame**).
+- Large gateway events (`OnEventLarge`, 4.2 KB): **13.3–14.0µs (301–317 MB/s) / 7 allocs**
+  after replacing byte-by-byte `wsSkipString` with an 8-byte SWAR scanner
+  (zero `unsafe`, CPU share cut from **27.34% → 5.44%**, **~4.75× faster**).
+- Direct RFC 2046 multipart writer (`MultipartBodyWithJSON`):
+  `MultipartPNG/1` **52 → 10 allocs (-81%)**, `MultipartPNG/3`
+  **98 → 18 allocs (-82%)**, **~20% faster**.
+- REST allocation cuts (`sync.Pool` for `RequestConfig`, packed header
+  slice): `RequestPathNoOpts` **16 → 14 allocs**, `RequestPathWithBody`
+  **24 → 22 allocs**.
+- Optional `github.com/rxzsu/discordgo/v2/sonic` submodule: **~3× faster
+  on marshal**, **~2× faster on envelope unmarshal**, and **~11% faster
+  on full message unmarshal** (`sonic/bench_test.go`, Ryzen 5 5600X, Go 1.27.5).
 
 ## Modern foundation
 

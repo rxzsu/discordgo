@@ -170,7 +170,8 @@ Measured on `AMD Ryzen 5 5600X`, `windows/amd64`, Go 1.27.5 (default `encoding/j
 | `DispatchGoroutine` | 28.6–30.2 ns · 8 B · 1 alloc | **18.5–20.2 ns · 8 B · 1 alloc** | **~35% faster** (lock-free snapshot) |
 | `DispatchWorkerPool` | 29.5–30.6 ns · 8 B · 1 alloc | **19.4–20.0 ns · 8 B · 1 alloc** | **~35% faster** (lock-free snapshot) |
 | `OnEventCompressed` | 2,904–3,039 ns · 1,378 B · 8 allocs | **2,432–2,509 ns · 1,346 B · 6 allocs** | **−2 allocs, ~17% faster** |
-| `OnEventLarge` (4.2 KB) | 16.1–16.9 µs · 5,480 B · 9 allocs | **13.6–13.8 µs · 5,446 B · 7 allocs** | **−2 allocs, ~18% faster (305–309 MB/s)** |
+| `OnEventLarge` (4.2 KB) | 16.1–16.9 µs · 5,480 B · 9 allocs | **13.3–14.0 µs · 5,446 B · 7 allocs** | **−2 allocs, ~20–24% faster (301–317 MB/s, SWAR `wsSkipString`)** |
+| `wsSkipString` (CPU profile share) | 27.34% (760 ms) | **5.44% (160 ms)** | **~4.75× faster** (8-byte SWAR, zero `unsafe`) |
 | `OnEventDispatch` | 2,434–2,806 ns · 1,377 B · 8 allocs | **2,185–2,338 ns · 1,345 B · 6 allocs** | **−2 allocs, ~8–10% faster** |
 | `RequestPathNoOpts` | 1,312–1,347 ns · 2,280 B · 16 allocs | **1,278–1,296 ns · 2,233 B · 14 allocs** | **−2 allocs** |
 | `RequestPathWithBody` | 3,540–3,691 ns · 11,752 B · 24 allocs | **3,349–3,552 ns · 11,710 B · 22 allocs** | **−2 allocs** |

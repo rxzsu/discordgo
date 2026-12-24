@@ -22,6 +22,7 @@ import (
 	"hash"
 	"hash/adler32"
 	"io"
+	"math/bits"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -809,8 +810,32 @@ func wsSkipWS(p []byte, i int) int {
 // validates escape sequences and rejects raw control characters, so a
 // successful return means the value really is a JSON string.
 func wsSkipString(p []byte, i int) (int, bool) {
+	const (
+		lsb   uint64 = 0x0101010101010101
+		msb   uint64 = 0x8080808080808080
+		quote uint64 = '"' * lsb
+		slash uint64 = '\\' * lsb
+		ctrl  uint64 = 0x20 * lsb
+	)
 	i++ // opening quote
 	for i < len(p) {
+		// SWAR fast-path: scan 8 bytes at a time for '"', '\\', or any
+		// control byte < 0x20 with zero unsafe and zero function calls.
+		for i+8 <= len(p) {
+			w := binary.LittleEndian.Uint64(p[i:])
+			q := w ^ quote
+			e := w ^ slash
+			mask := ((q - lsb) &^ q) | ((e - lsb) &^ e) | ((w - ctrl) &^ w)
+			mask &= msb
+			if mask != 0 {
+				i += bits.TrailingZeros64(mask) >> 3
+				break
+			}
+			i += 8
+		}
+		if i >= len(p) {
+			return 0, false
+		}
 		c := p[i]
 		switch {
 		case c == '"':
