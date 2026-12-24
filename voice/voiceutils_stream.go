@@ -414,17 +414,32 @@ func flushVoiceSilence(sendCh chan<- []byte, o *VoiceSendOptions, tickC <-chan t
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	resetTimer := func() {
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+		timer.Reset(timeout)
+	}
+
 	for i := 0; i < o.TrailingSilence; i++ {
 		if tickC != nil {
+			resetTimer()
 			select {
 			case <-tickC:
-			case <-time.After(timeout):
+			case <-timer.C:
 				return
 			}
 		}
+		resetTimer()
 		select {
 		case sendCh <- OpusSilenceFrame:
-		case <-time.After(timeout):
+		case <-timer.C:
 			return
 		}
 	}

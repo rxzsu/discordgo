@@ -639,9 +639,11 @@ func (v *VoiceConnection) wsHeartbeat(wsConn *websocket.Conn, close <-chan struc
 		v.Lock()
 		v.LastVoiceHeartbeatSent = time.Now().UTC()
 		v.Unlock()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		v.wsMutex.Lock()
-		err = wsjson.Write(context.Background(), wsConn, voiceHeartbeatOp{3, int(time.Now().Unix())})
+		err = wsjson.Write(ctx, wsConn, voiceHeartbeatOp{3, int(time.Now().Unix())})
 		v.wsMutex.Unlock()
+		cancel()
 		if err != nil {
 			v.RLock()
 			endpoint := v.endpoint

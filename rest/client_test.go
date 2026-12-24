@@ -195,3 +195,80 @@ func TestBucketKey(t *testing.T) {
 		}
 	}
 }
+
+func TestDoJSON(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"42","username":"gopher"}`))
+	}))
+	defer srv.Close()
+
+	type user struct {
+		ID       string `json:"id"`
+		Username string `json:"username"`
+	}
+
+	var customUnmarshal atomic.Bool
+	c := NewClient("Bot test")
+	c.HTTPClient = srv.Client()
+	c.Unmarshal = func(data []byte, v any) error {
+		customUnmarshal.Store(true)
+		return json.Unmarshal(data, v)
+	}
+
+	u, err := DoJSON[user](context.Background(), c, http.MethodGet, srv.URL+"/users/@me", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if u.ID != "42" || u.Username != "gopher" {
+		t.Fatalf("unexpected user: %+v", u)
+	}
+	if !customUnmarshal.Load() {
+		t.Fatal("expected custom Unmarshal hook to be called")
+	}
+}
+
+func TestDoWithBucketAndNoContent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	c := NewClient("Bot test")
+	c.HTTPClient = srv.Client()
+
+	body, err := c.DoWithBucket(context.Background(), "custom-bucket", http.MethodDelete, srv.URL+"/items/1", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(body) != 0 {
+		t.Fatalf("expected empty body on 204, got %q", string(body))
+	}
+}
+
+func TestRetryDelayJitterBounds(t *testing.T) {
+	resp := &http.Response{StatusCode: http.StatusBadGateway, Header: make(http.Header)}
+	minWant := 250 * time.Millisecond * 3 / 4
+	maxWant := 250 * time.Millisecond * 5 / 4
+	for i := 0; i < 100; i++ {
+		d := retryDelay(resp, nil, 0)
+		if d < minWant || d > maxWant {
+			t.Fatalf("retryDelay(attempt=0) = %v, want within [%v, %v]", d, minWant, maxWant)
+		}
+	}
+}
+
+func TestRetryAfterSanitization(t *testing.T) {
+	hdr := make(http.Header)
+	hdr.Set("Retry-After", "Inf")
+	resp := &http.Response{StatusCode: http.StatusTooManyRequests, Header: hdr}
+	// Inf must be ignored and fall back to bounded exponential backoff.
+	if d := retryDelay(resp, nil, 0); d <= 0 || d > 5*time.Second {
+		t.Fatalf("expected fallback backoff for Retry-After: Inf, got %v", d)
+	}
+
+	hdr.Set("Retry-After", "99999")
+	if d := retryDelay(resp, nil, 0); d != maxRetryAfter {
+		t.Fatalf("expected capped retry delay %v, got %v", maxRetryAfter, d)
+	}
+}

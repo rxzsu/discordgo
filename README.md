@@ -152,13 +152,30 @@ faster than `goccy/go-json` across the board. Importing
 created, or set `discordgo.Marshal`/`Unmarshal` manually **before** calling
 `discordgo.New()`.
 
-Comparisons on real API payloads (`json_bench_test.go`) show `sonic` is
-**4× faster on marshal** (`430.5 ns/op` vs `1716 ns/op`) and **27% faster on
-unmarshal** (`2877 ns/op` vs `3951 ns/op`). The default stays stdlib;
-`-tags sonic` is the recommended accelerator for throughput-sensitive
+Comparisons on real API payloads (`sonic/bench_test.go`, Ryzen 5 5600X, Go 1.27.5) show `sonic` is
+**~3× faster on marshal** (`456–461 ns/op` vs `1361–1397 ns/op`), **~2× faster on envelope unmarshal**
+(`372–384 ns/op` vs `765–779 ns/op`), and **~11% faster on full message unmarshal** (`2577–2673 ns/op`
+vs `2877–3065 ns/op`) — at the cost of +2 allocs per call. The default stays stdlib;
+`import _ "github.com/rxzsu/discordgo/v2/sonic"` is the recommended accelerator for throughput-sensitive
 deployments on amd64.
 
 ![Benchmark Comparison](docs/img/benchmarks_v1.10.2.svg)
+
+### Latest core optimizations (`v2.1.0` / `master`)
+
+Measured on `AMD Ryzen 5 5600X`, `windows/amd64`, Go 1.27.5 (default `encoding/json`):
+
+| Benchmark | Before | After | Improvement |
+|---|---:|---:|---|
+| `DispatchGoroutine` | 28.6–30.2 ns · 8 B · 1 alloc | **18.5–20.2 ns · 8 B · 1 alloc** | **~35% faster** (lock-free snapshot) |
+| `DispatchWorkerPool` | 29.5–30.6 ns · 8 B · 1 alloc | **19.4–20.0 ns · 8 B · 1 alloc** | **~35% faster** (lock-free snapshot) |
+| `OnEventCompressed` | 2,904–3,039 ns · 1,378 B · 8 allocs | **2,432–2,509 ns · 1,346 B · 6 allocs** | **−2 allocs, ~17% faster** |
+| `OnEventLarge` (4.2 KB) | 16.1–16.9 µs · 5,480 B · 9 allocs | **13.6–13.8 µs · 5,446 B · 7 allocs** | **−2 allocs, ~18% faster (305–309 MB/s)** |
+| `OnEventDispatch` | 2,434–2,806 ns · 1,377 B · 8 allocs | **2,185–2,338 ns · 1,345 B · 6 allocs** | **−2 allocs, ~8–10% faster** |
+| `RequestPathNoOpts` | 1,312–1,347 ns · 2,280 B · 16 allocs | **1,278–1,296 ns · 2,233 B · 14 allocs** | **−2 allocs** |
+| `RequestPathWithBody` | 3,540–3,691 ns · 11,752 B · 24 allocs | **3,349–3,552 ns · 11,710 B · 22 allocs** | **−2 allocs** |
+| `MultipartPNG/1` | 40.5–41.4 µs · 273.6 KB · 52 allocs | **32.3–33.9 µs · 271.4 KB · 10 allocs** | **−81% allocs, ~20% faster** |
+| `MultipartPNG/3` | 109–115 µs · 800.7 KB · 98 allocs | **89.7–90.1 µs · 796.2 KB · 18 allocs** | **−82% allocs, ~20% faster** |
 
 ### Fork vs Upstream (`bwmarrin/discordgo`)
 

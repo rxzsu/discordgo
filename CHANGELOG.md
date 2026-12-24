@@ -4,6 +4,21 @@ All notable changes in this fork relative to upstream
 [bwmarrin/discordgo](https://github.com/bwmarrin/discordgo) are documented
 here.
 
+## Unreleased (v2.1.0)
+
+### Performance
+- **Lock-free event dispatch** (`event.go`, `structs.go`): replaced `handlersMu.RLock()` and `onceMu.Lock()` on the gateway hot path with immutable `atomic.Pointer` snapshots (`handlersSnapshot`, `onceSnapshot`), CAS-based updates/drains for exact-once delivery, and a linearizable `onceCount` fast path (`DispatchGoroutine` / `DispatchWorkerPool` ~35% faster: ~29–30 ns → ~18.5–20.2 ns).
+- **Zero-alloc event type interning** (`wsapi.go`): `internEventType` avoids allocating a new string for common Discord gateway event names in `parseGatewayEnvelope`.
+- **Skipped debug log boxing** (`event.go`): guarded `s.log(LogDebug, ...)` in `onInterface` with `s.LogLevel >= LogDebug` (`OnEventCompressed` −2 allocs / ~17% faster; `OnEventLarge` −2 allocs / ~18% faster at 305–309 MB/s; `OnEventDispatch` −2 allocs).
+- **Direct multipart writer** (`util.go`): replaced `mime/multipart.Writer` and `textproto.MIMEHeader` in `MultipartBodyWithJSON` with a direct RFC 2046 boundary writer and `*bytes.Reader`/`*bytes.Buffer` fast paths (`MultipartPNG/1` 52 → 10 allocs, `MultipartPNG/3` 98 → 18 allocs, ~20% faster).
+- **REST allocation cuts** (`restapi.go`): packed fixed header values into a single `[3]string` slice (3-index sliced) and pooled `RequestConfig` via `sync.Pool` (`RequestPathNoOpts` 16 → 14 allocs, `RequestPathWithBody` 24 → 22 allocs).
+
+### Modularity & Dependencies
+- Extracted `github.com/bytedance/sonic` into an optional `github.com/rxzsu/discordgo/v2/sonic` submodule; the root `go.mod` now requires **only `github.com/coder/websocket v1.8.17`**.
+- Hardened standalone `rest.Client` (`rest/client.go`): added `MaxRetries` backoff on `429`/`5xx`, `*StatusError` for non-2xx responses, pluggable `Marshal` hook, `DoWithBucket`, and route-key normalization via `BucketKey`.
+- Split `restapi.go` and `structs.go` into domain-specific files (`rest_*.go`, `structs_*.go`) and renamed `newfeature*.go` / `newfeature2*.go` to meaningful domain names.
+- Synced `VERSION` constant in `discord.go` to `"2.0.0"`, added `sonic/` CI checks in `.github/workflows/ci.yml`, and tidied `examples/voice_receive` and `examples/linked_roles` modules.
+
 ## v2.0.0
 
 ### Architecture & Modularity

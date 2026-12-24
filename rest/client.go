@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
+	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -40,6 +42,8 @@ type Client struct {
 	MaxRetries  int
 	// Marshal encodes non-nil request bodies. Defaults to encoding/json.Marshal.
 	Marshal func(any) ([]byte, error)
+	// Unmarshal decodes JSON response bodies in DoJSON. Defaults to encoding/json.Unmarshal.
+	Unmarshal func([]byte, any) error
 }
 
 // NewClient creates a new standalone REST Client.
@@ -197,26 +201,73 @@ func (c *Client) DoWithBucket(ctx context.Context, bucketKey, method, urlStr str
 	}
 }
 
+// DoJSON executes a REST request and decodes a non-empty 2xx JSON response
+// into T using c.Unmarshal (or encoding/json.Unmarshal if nil).
+func DoJSON[T any](ctx context.Context, c *Client, method, urlStr string, body any) (T, error) {
+	var zero T
+	if c == nil {
+		return zero, fmt.Errorf("rest: nil client")
+	}
+	raw, err := c.Do(ctx, method, urlStr, body)
+	if err != nil {
+		return zero, err
+	}
+	if len(raw) == 0 {
+		return zero, nil
+	}
+	unmarshal := c.Unmarshal
+	if unmarshal == nil {
+		unmarshal = json.Unmarshal
+	}
+	var out T
+	if err := unmarshal(raw, &out); err != nil {
+		return zero, err
+	}
+	return out, nil
+}
+
+const maxRetryAfter = 60 * time.Second
+
+func parseRetryAfter(secs float64) (time.Duration, bool) {
+	if math.IsNaN(secs) || math.IsInf(secs, 0) || secs <= 0 {
+		return 0, false
+	}
+	maxSecs := float64(maxRetryAfter / time.Second)
+	if secs >= maxSecs {
+		return maxRetryAfter, true
+	}
+	return time.Duration(secs * float64(time.Second)), true
+}
+
 func retryDelay(resp *http.Response, body []byte, attempt int) time.Duration {
 	if resp.StatusCode == http.StatusTooManyRequests {
 		if ra := resp.Header.Get("Retry-After"); ra != "" {
-			if secs, err := strconv.ParseFloat(ra, 64); err == nil && secs > 0 {
-				return time.Duration(secs * float64(time.Second))
+			if secs, err := strconv.ParseFloat(ra, 64); err == nil {
+				if d, ok := parseRetryAfter(secs); ok {
+					return d
+				}
 			}
 		}
 		var rlBody struct {
 			RetryAfter float64 `json:"retry_after"`
 		}
-		if len(body) > 0 && json.Unmarshal(body, &rlBody) == nil && rlBody.RetryAfter > 0 {
-			return time.Duration(rlBody.RetryAfter * float64(time.Second))
+		if len(body) > 0 && json.Unmarshal(body, &rlBody) == nil {
+			if d, ok := parseRetryAfter(rlBody.RetryAfter); ok {
+				return d
+			}
 		}
 	}
-	// Simple bounded exponential backoff: 250ms, 500ms, 1s, 2s... capped at 5s.
-	d := 250 * time.Millisecond << attempt
-	if d > 5*time.Second {
-		d = 5 * time.Second
+	// Bounded exponential backoff (250ms, 500ms, 1s, 2s... capped at 5s) with
+	// ±25% jitter to prevent thundering herd after transient 5xx responses.
+	base := 250 * time.Millisecond << attempt
+	if base > 5*time.Second {
+		base = 5 * time.Second
 	}
-	return d
+	jitterWindow := base / 2
+	if jitterWindow <= 0 {
+		return base
+	}
+	return base - base/4 + time.Duration(rand.Int64N(int64(jitterWindow)))
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {
