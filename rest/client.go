@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/rxzsu/discordgo/v2/ratelimit"
@@ -52,14 +53,58 @@ func NewClient(token string) *Client {
 	}
 }
 
+// BucketKey returns a normalized rate-limit bucket key for a Discord REST URL.
+// It strips query parameters and replaces non-major numeric snowflake segments
+// with ":id" while preserving Discord's major parameters (channels/:id,
+// guilds/:id, webhooks/:id/:token).
+func BucketKey(urlStr string) string {
+	if i := strings.IndexByte(urlStr, '?'); i >= 0 {
+		urlStr = urlStr[:i]
+	}
+
+	// Fast path: if the URL has no "/<digits>" segment after a non-major
+	// segment, return it without allocating.
+	parts := strings.Split(urlStr, "/")
+	changed := false
+	for i := 1; i < len(parts); i++ {
+		if !isAllDigits(parts[i]) {
+			continue
+		}
+		prev := parts[i-1]
+		if prev == "channels" || prev == "guilds" || prev == "webhooks" {
+			continue
+		}
+		// Keep webhook token segment intact as part of webhooks/:id/:token?
+		// Tokens are alphanumeric, so isAllDigits already leaves them alone.
+		parts[i] = ":id"
+		changed = true
+	}
+	if !changed {
+		return urlStr
+	}
+	return strings.Join(parts, "/")
+}
+
+func isAllDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // Do executes a JSON REST request against the given Discord API endpoint.
 //
-// It acquires the endpoint's rate-limit bucket, honors context cancellation
-// during rate-limit waits and retry backoffs, retries on 429 (Too Many
-// Requests) and 5xx responses up to MaxRetries times, and returns a
-// *StatusError for non-2xx responses.
+// It acquires the endpoint's normalized rate-limit bucket (via BucketKey),
+// honors context cancellation during rate-limit waits and retry backoffs,
+// retries on 429 (Too Many Requests) and 5xx responses up to MaxRetries times,
+// and returns a *StatusError for non-2xx responses.
 func (c *Client) Do(ctx context.Context, method, urlStr string, body any) ([]byte, error) {
-	return c.DoWithBucket(ctx, urlStr, method, urlStr, body)
+	return c.DoWithBucket(ctx, BucketKey(urlStr), method, urlStr, body)
 }
 
 // DoWithBucket executes a JSON REST request using an explicit rate-limit

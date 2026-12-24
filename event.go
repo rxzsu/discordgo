@@ -95,21 +95,35 @@ func (s *Session) addEventHandler(eventHandler EventHandler) func() {
 	}
 }
 
-// addEventHandler adds an event handler that will be fired the next time
+// addEventHandlerOnce adds an event handler that will be fired the next time
 // the Discord WSAPI matching eventHandler.Type() fires.
 func (s *Session) addEventHandlerOnce(eventHandler EventHandler) func() {
-	s.handlersMu.Lock()
-	defer s.handlersMu.Unlock()
-
-	s.onceMu.Lock()
-	if s.onceHandlers == nil {
-		s.onceHandlers = map[string][]*eventHandlerInstance{}
-	}
 	t := eventHandler.Type()
 	ehi := &eventHandlerInstance{eventHandler}
-	s.onceHandlers[t] = append(s.onceHandlers[t], ehi)
+
+	// Increment before publishing so onceCount == 0 is never observed after
+	// the new snapshot becomes visible.
 	s.onceCount.Add(1)
-	s.onceMu.Unlock()
+	for {
+		cur := s.onceSnapshot.Load()
+		var next map[string][]*eventHandlerInstance
+		if cur == nil {
+			next = map[string][]*eventHandlerInstance{t: {ehi}}
+		} else {
+			next = make(map[string][]*eventHandlerInstance, len(*cur)+1)
+			for k, v := range *cur {
+				next[k] = v
+			}
+			old := (*cur)[t]
+			slice := make([]*eventHandlerInstance, len(old)+1)
+			copy(slice, old)
+			slice[len(old)] = ehi
+			next[t] = slice
+		}
+		if s.onceSnapshot.CompareAndSwap(cur, &next) {
+			break
+		}
+	}
 
 	return func() {
 		s.removeEventHandlerInstance(t, ehi)
@@ -185,17 +199,42 @@ func (s *Session) removeEventHandlerInstance(t string, ehi *eventHandlerInstance
 		}
 	}
 
-	// onceHandlers mutations are guarded by onceMu (see handle()).
-	s.onceMu.Lock()
-	onceHandlers := s.onceHandlers[t]
-	for i := range onceHandlers {
-		if onceHandlers[i] == ehi {
-			s.onceHandlers[t] = append(onceHandlers[:i], onceHandlers[i+1:]...)
-			s.onceCount.Add(-1)
-			break
+	// Remove from onceSnapshot via lock-free CAS.
+	if s.onceCount.Load() > 0 {
+		for {
+			cur := s.onceSnapshot.Load()
+			if cur == nil {
+				break
+			}
+			onceHandlers := (*cur)[t]
+			found := -1
+			for i := range onceHandlers {
+				if onceHandlers[i] == ehi {
+					found = i
+					break
+				}
+			}
+			if found < 0 {
+				break
+			}
+			next := make(map[string][]*eventHandlerInstance, len(*cur))
+			for k, v := range *cur {
+				if k != t {
+					next[k] = v
+				}
+			}
+			if len(onceHandlers) > 1 {
+				slice := make([]*eventHandlerInstance, 0, len(onceHandlers)-1)
+				slice = append(slice, onceHandlers[:found]...)
+				slice = append(slice, onceHandlers[found+1:]...)
+				next[t] = slice
+			}
+			if s.onceSnapshot.CompareAndSwap(cur, &next) {
+				s.onceCount.Add(-1)
+				break
+			}
 		}
 	}
-	s.onceMu.Unlock()
 }
 
 // hasHandlers reports whether any handler is registered for the event
@@ -207,15 +246,14 @@ func (s *Session) hasHandlers(t string) bool {
 			return true
 		}
 	}
-	// Fast path: skip onceMu entirely when no once-handlers exist.
+	// Fast path: skip onceSnapshot load entirely when no once-handlers exist.
 	if s.onceCount.Load() == 0 {
 		return false
 	}
-	// Once-only handlers live in onceHandlers and would otherwise be
-	// silently skipped by the raw-dispatch fast path.
-	s.onceMu.Lock()
-	defer s.onceMu.Unlock()
-	return len(s.onceHandlers[t]) > 0
+	if snap := s.onceSnapshot.Load(); snap != nil {
+		return len((*snap)[t]) > 0
+	}
+	return false
 }
 
 // dispatchQueueSize is the buffer size of the dispatch job queue when
@@ -298,20 +336,35 @@ func (s *Session) handleWithSnapshot(snap *map[string][]*eventHandlerInstance, t
 		}
 	}
 
-	// Fast path: skip onceMu entirely when no once-handlers are registered.
+	// Fast path: skip onceSnapshot drain entirely when no once-handlers exist.
 	if s.onceCount.Load() == 0 {
 		return
 	}
 
-	// Drain once-handlers exclusively so concurrent events of the same type
-	// cannot double-fire or mutate the map concurrently.
-	s.onceMu.Lock()
-	onceList := s.onceHandlers[t]
-	if len(onceList) > 0 {
-		s.onceHandlers[t] = nil
-		s.onceCount.Add(-int64(len(onceList)))
+	// Atomically drain once-handlers via CAS so concurrent events of the same
+	// type guarantee exactly-once delivery with zero mutexes.
+	var onceList []*eventHandlerInstance
+	for {
+		cur := s.onceSnapshot.Load()
+		if cur == nil {
+			return
+		}
+		list := (*cur)[t]
+		if len(list) == 0 {
+			return
+		}
+		next := make(map[string][]*eventHandlerInstance, len(*cur)-1)
+		for k, v := range *cur {
+			if k != t {
+				next[k] = v
+			}
+		}
+		if s.onceSnapshot.CompareAndSwap(cur, &next) {
+			s.onceCount.Add(-int64(len(list)))
+			onceList = list
+			break
+		}
 	}
-	s.onceMu.Unlock()
 
 	for _, eh := range onceList {
 		switch {

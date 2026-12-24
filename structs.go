@@ -136,13 +136,11 @@ type Session struct {
 	handlersMu       sync.RWMutex
 	handlers         map[string][]*eventHandlerInstance
 	handlersSnapshot atomic.Pointer[map[string][]*eventHandlerInstance]
-	onceHandlers     map[string][]*eventHandlerInstance
-	onceCount        atomic.Int64
-
-	// onceMu exclusively guards mutations of onceHandlers: the drain in
-	// handle() runs without holding handlersMu, so map writes there must
-	// not use handlersMu.
-	onceMu sync.Mutex
+	// onceSnapshot holds an immutable map of once-only handlers updated via
+	// CompareAndSwap so adding, removing, checking, and draining once-handlers
+	// are completely lock-free and guarantee exactly-once delivery.
+	onceSnapshot atomic.Pointer[map[string][]*eventHandlerInstance]
+	onceCount    atomic.Int64
 
 	// dispatch worker pool (active only when DispatchWorkers > 0)
 	dispatchJobs atomic.Pointer[chan func()]

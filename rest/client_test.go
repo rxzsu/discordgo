@@ -162,3 +162,36 @@ func TestClientDoCustomMarshal(t *testing.T) {
 		t.Fatal("expected custom Marshal hook to be called")
 	}
 }
+
+func TestBucketKey(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{
+			in:   "https://discord.com/api/v10/channels/123456/messages?limit=50&after=999",
+			want: "https://discord.com/api/v10/channels/123456/messages",
+		},
+		{
+			in:   "https://discord.com/api/v10/channels/123456/messages/789012",
+			want: "https://discord.com/api/v10/channels/123456/messages/:id",
+		},
+		{
+			in:   "https://discord.com/api/v10/guilds/111/members/222",
+			want: "https://discord.com/api/v10/guilds/111/members/:id",
+		},
+		{
+			in:   "https://discord.com/api/v10/webhooks/111/tok_abc/messages/222",
+			want: "https://discord.com/api/v10/webhooks/111/tok_abc/messages/:id",
+		},
+		{
+			in:   "https://discord.com/api/v10/users/@me",
+			want: "https://discord.com/api/v10/users/@me",
+		},
+	}
+	for _, tc := range tests {
+		if got := BucketKey(tc.in); got != tc.want {
+			t.Errorf("BucketKey(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
