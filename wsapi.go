@@ -367,7 +367,7 @@ func (s *Session) OpenContext(ctx context.Context) error {
 
 	// Start the fixed handler worker pool if configured.
 	// NOTE: Open holds s.Lock for its whole duration.
-	if s.DispatchWorkers > 0 && s.dispatchJobs == nil {
+	if s.DispatchWorkers > 0 && s.dispatchJobs.Load() == nil {
 		s.startDispatchWorkers()
 	}
 
@@ -1004,6 +1004,71 @@ func wsParseInt(p []byte, i int) (int64, int, bool) {
 // the caller can fall back to the general decoder; on ok=true the payload has
 // been fully validated structurally. ge.data aliases payload (see the
 // aliasing note in onEvent).
+// internEventType avoids allocating a string for common Discord gateway event
+// names on every frame. Go compiles `switch string(b)` into allocation-free
+// byte comparisons.
+func internEventType(b []byte) string {
+	switch string(b) {
+	case "MESSAGE_CREATE":
+		return "MESSAGE_CREATE"
+	case "MESSAGE_UPDATE":
+		return "MESSAGE_UPDATE"
+	case "MESSAGE_DELETE":
+		return "MESSAGE_DELETE"
+	case "MESSAGE_DELETE_BULK":
+		return "MESSAGE_DELETE_BULK"
+	case "MESSAGE_REACTION_ADD":
+		return "MESSAGE_REACTION_ADD"
+	case "MESSAGE_REACTION_REMOVE":
+		return "MESSAGE_REACTION_REMOVE"
+	case "INTERACTION_CREATE":
+		return "INTERACTION_CREATE"
+	case "PRESENCE_UPDATE":
+		return "PRESENCE_UPDATE"
+	case "TYPING_START":
+		return "TYPING_START"
+	case "VOICE_STATE_UPDATE":
+		return "VOICE_STATE_UPDATE"
+	case "VOICE_SERVER_UPDATE":
+		return "VOICE_SERVER_UPDATE"
+	case "GUILD_CREATE":
+		return "GUILD_CREATE"
+	case "GUILD_UPDATE":
+		return "GUILD_UPDATE"
+	case "GUILD_DELETE":
+		return "GUILD_DELETE"
+	case "GUILD_MEMBER_ADD":
+		return "GUILD_MEMBER_ADD"
+	case "GUILD_MEMBER_UPDATE":
+		return "GUILD_MEMBER_UPDATE"
+	case "GUILD_MEMBER_REMOVE":
+		return "GUILD_MEMBER_REMOVE"
+	case "GUILD_ROLE_CREATE":
+		return "GUILD_ROLE_CREATE"
+	case "GUILD_ROLE_UPDATE":
+		return "GUILD_ROLE_UPDATE"
+	case "GUILD_ROLE_DELETE":
+		return "GUILD_ROLE_DELETE"
+	case "CHANNEL_CREATE":
+		return "CHANNEL_CREATE"
+	case "CHANNEL_UPDATE":
+		return "CHANNEL_UPDATE"
+	case "CHANNEL_DELETE":
+		return "CHANNEL_DELETE"
+	case "THREAD_CREATE":
+		return "THREAD_CREATE"
+	case "THREAD_UPDATE":
+		return "THREAD_UPDATE"
+	case "THREAD_DELETE":
+		return "THREAD_DELETE"
+	case "READY":
+		return "READY"
+	case "RESUMED":
+		return "RESUMED"
+	}
+	return string(b)
+}
+
 func parseGatewayEnvelope(payload []byte) (ge gatewayEnvelope, ok bool) {
 	n := len(payload)
 	i := wsSkipWS(payload, 0)
@@ -1073,7 +1138,7 @@ func parseGatewayEnvelope(payload []byte) (ge gatewayEnvelope, ok bool) {
 				if bytes.IndexByte(payload[vs:k-1], '\\') >= 0 {
 					return ge, false
 				}
-				ge.typ, haveTyp, i = string(payload[vs:k-1]), true, k
+				ge.typ, haveTyp, i = internEventType(payload[vs:k-1]), true, k
 			}
 		case "d":
 			k, ok := wsSkipValue(payload, i)

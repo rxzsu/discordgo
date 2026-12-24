@@ -1,6 +1,6 @@
 # DiscordGo (fork)
 
-[![CI](https://github.com/rxzsu/discordgo/actions/workflows/ci.yml/badge.svg)](https://github.com/rxzsu/discordgo/actions/workflows/ci.yml) [![Go Reference](https://pkg.go.dev/badge/github.com/rxzsu/discordgo.svg)](https://pkg.go.dev/github.com/rxzsu/discordgo) [![Go Report Card](https://goreportcard.com/badge/github.com/rxzsu/discordgo)](https://goreportcard.com/report/github.com/rxzsu/discordgo) [![Website](https://img.shields.io/badge/Website-websiteds.vercel.app-0071E3?logo=vercel)](https://websiteds.vercel.app)
+[![CI](https://github.com/rxzsu/discordgo/actions/workflows/ci.yml/badge.svg)](https://github.com/rxzsu/discordgo/actions/workflows/ci.yml) [![Go Reference](https://pkg.go.dev/badge/github.com/rxzsu/discordgo/v2.svg)](https://pkg.go.dev/github.com/rxzsu/discordgo/v2) [![Go Report Card](https://goreportcard.com/badge/github.com/rxzsu/discordgo)](https://goreportcard.com/report/github.com/rxzsu/discordgo) [![Website](https://img.shields.io/badge/Website-websiteds.vercel.app-0071E3?logo=vercel)](https://websiteds.vercel.app)
 
 <img align="right" alt="DiscordGo logo" src="docs/img/discordgo.svg" width="400">
 
@@ -115,7 +115,7 @@ differences from upstream.
 - `IntentsAllWithoutPrivileged` now includes the poll intents
   (`MESSAGE_POLL_VOTE_ADD/REMOVE` events). Build your intent set manually
   if you want the old default.
-- The import path is `github.com/rxzsu/discordgo`.
+- The import path is `github.com/rxzsu/discordgo/v2`.
 
 ## Performance tuning
 
@@ -127,11 +127,15 @@ discordgo.Unmarshal = json.Unmarshal
 ```
 
 High-throughput bots can plug a faster implementation without forking.
-Or simply build with a tag (the library ships opt-in accelerators):
+Or import the optional `sonic` submodule for its side effect (it lives in its
+own `go.mod` so the root module stays dependency-light):
 
 ```sh
-go get github.com/bytedance/sonic
-go build -tags sonic ./...
+go get github.com/rxzsu/discordgo/v2/sonic
+```
+
+```go
+import _ "github.com/rxzsu/discordgo/v2/sonic"
 ```
 
 Measured on this repo's benchmarks (Ryzen 5 5600X, Go 1.27.5), gateway event decode:
@@ -143,10 +147,10 @@ Measured on this repo's benchmarks (Ryzen 5 5600X, Go 1.27.5), gateway event dec
 | goccy/go-json | 6684 ns/op (+175%)  | 54616 ns/op (+183%, 77 MB/s)     |
 
 On Go 1.27, stdlib `encoding/json` is already competitive on small events and
-faster than `goccy/go-json` across the board. The `-tags sonic` / `-tags goccy`
-files (`json_sonic.go` / `json_goccy.go`) set the hooks before any session is
-created, or set `discordgo.Marshal`/`Unmarshal` manually **before**
-calling `discordgo.New()`.
+faster than `goccy/go-json` across the board. Importing
+`github.com/rxzsu/discordgo/v2/sonic` sets the hooks before any session is
+created, or set `discordgo.Marshal`/`Unmarshal` manually **before** calling
+`discordgo.New()`.
 
 Comparisons on real API payloads (`json_bench_test.go`) show `sonic` is
 **4× faster on marshal** (`430.5 ns/op` vs `1716 ns/op`) and **27% faster on
@@ -227,8 +231,7 @@ preserves handler isolation. For fine-grained control:
 The rate limiter uses 16 independent shards (lock + map per shard), so
 bucket lookups do not serialize REST traffic on a single mutex.
 
-For maximum JSON throughput on amd64, `bytedance/sonic` can be plugged
-into the same `Marshal`/`Unmarshal` hooks as goccy (see above).
+For maximum JSON throughput on amd64, import `_ "github.com/rxzsu/discordgo/v2/sonic"` (see above).
 
 ## Getting Started
 
@@ -238,7 +241,7 @@ This assumes you already have a working Go environment, if not please see
 [this page](https://golang.org/doc/install) first.
 
 ```sh
-go get github.com/rxzsu/discordgo
+go get github.com/rxzsu/discordgo/v2
 ```
 
 ### Usage
@@ -246,7 +249,7 @@ go get github.com/rxzsu/discordgo
 Import the package into your project.
 
 ```go
-import "github.com/rxzsu/discordgo"
+import "github.com/rxzsu/discordgo/v2"
 ```
 
 Construct a new Discord client which can be used to access the variety of
@@ -296,7 +299,7 @@ there may be major changes to both in the future.
 The DiscordGo project has its own documentation page, generated from the
 source with [Godoc](https://godoc.org):
 
-- [Godoc for this fork](https://pkg.go.dev/github.com/rxzsu/discordgo)
+- [Godoc for this fork](https://pkg.go.dev/github.com/rxzsu/discordgo/v2)
 - [Upstream documentation site](https://bwmarrin.github.io/discordgo/)
 
 The examples in [examples/](examples/) demonstrate the most common features,

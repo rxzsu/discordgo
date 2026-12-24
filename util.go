@@ -2,10 +2,10 @@ package discordgo
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
-	"mime/multipart"
-	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
@@ -26,18 +26,24 @@ func SnowflakeTimestamp(ID string) (t time.Time, err error) {
 // data  : The object to encode for payload_json in the multipart request
 // files : Files to include in the request
 func MultipartBodyWithJSON(data interface{}, files []*File) (requestContentType string, requestBody []byte, err error) {
-	body := &bytes.Buffer{}
-	bodywriter := multipart.NewWriter(body)
-
 	payload, err := Marshal(data)
 	if err != nil {
 		return
 	}
 
-	// Known-size attachments can otherwise make the buffer grow repeatedly.
+	var rnd [30]byte
+	if _, err = rand.Read(rnd[:]); err != nil {
+		return
+	}
+	var boundary [60]byte
+	hex.Encode(boundary[:], rnd[:])
+
+	var body bytes.Buffer
+	// Pre-size the buffer once for known-size attachments so we avoid repeated
+	// doubling and copying of large payloads.
+	const maxReserve = 8 << 20
+	size := len(payload) + 256
 	if len(files) > 0 {
-		const maxReserve = 8 << 20
-		size := len(payload) + 256
 		for _, file := range files {
 			if file == nil {
 				continue
@@ -57,26 +63,18 @@ func MultipartBodyWithJSON(data interface{}, files []*File) (requestContentType 
 				size += length + 512
 			}
 		}
-		if size >= 16<<10 && size <= maxReserve {
-			body.Grow(size)
-		}
+	}
+	if size <= maxReserve {
+		body.Grow(size)
 	}
 
-	var p io.Writer
+	// payload_json part
+	body.WriteString("--")
+	body.Write(boundary[:])
+	body.WriteString("\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n")
+	body.Write(payload)
 
-	h := make(textproto.MIMEHeader)
-	h.Set("Content-Disposition", `form-data; name="payload_json"`)
-	h.Set("Content-Type", "application/json")
-
-	p, err = bodywriter.CreatePart(h)
-	if err != nil {
-		return
-	}
-
-	if _, err = p.Write(payload); err != nil {
-		return
-	}
-
+	var idxBuf [20]byte
 	for i, file := range files {
 		// Guard against nil files/readers: dereferencing them here would
 		// panic the caller (e.g. GuildStickerCreate with a nil file).
@@ -85,30 +83,50 @@ func MultipartBodyWithJSON(data interface{}, files []*File) (requestContentType 
 			return
 		}
 
-		h := make(textproto.MIMEHeader)
-		h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="files[%d]"; filename="%s"`, i, quoteEscaper.Replace(file.Name)))
 		contentType := file.ContentType
 		if contentType == "" {
 			contentType = "application/octet-stream"
 		}
-		h.Set("Content-Type", contentType)
 
-		p, err = bodywriter.CreatePart(h)
-		if err != nil {
-			return
-		}
+		body.WriteString("\r\n--")
+		body.Write(boundary[:])
+		body.WriteString("\r\nContent-Disposition: form-data; name=\"files[")
+		body.Write(strconv.AppendInt(idxBuf[:0], int64(i), 10))
+		body.WriteString("]\"; filename=\"")
+		writeEscapedQuoted(&body, file.Name)
+		body.WriteString("\"\r\nContent-Type: ")
+		body.WriteString(contentType)
+		body.WriteString("\r\n\r\n")
 
-		if _, err = io.Copy(p, file.Reader); err != nil {
-			return
+		switch reader := file.Reader.(type) {
+		case *bytes.Buffer:
+			body.Write(reader.Bytes())
+		case *bytes.Reader:
+			if _, err = reader.WriteTo(&body); err != nil {
+				return
+			}
+		default:
+			if _, err = io.Copy(&body, reader); err != nil {
+				return
+			}
 		}
 	}
 
-	err = bodywriter.Close()
-	if err != nil {
+	body.WriteString("\r\n--")
+	body.Write(boundary[:])
+	body.WriteString("--\r\n")
+
+	return "multipart/form-data; boundary=" + string(boundary[:]), body.Bytes(), nil
+}
+
+// writeEscapedQuoted writes s to b escaping '\' and '"' (same rules as
+// mime/multipart's quoteEscaper) without allocating when no escaping is needed.
+func writeEscapedQuoted(b *bytes.Buffer, s string) {
+	if !strings.ContainsAny(s, `\"`) {
+		b.WriteString(s)
 		return
 	}
-
-	return bodywriter.FormDataContentType(), body.Bytes(), nil
+	b.WriteString(quoteEscaper.Replace(s))
 }
 
 func avatarURL(avatarHash, defaultAvatarURL, staticAvatarURL, animatedAvatarURL, size string) string {

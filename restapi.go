@@ -24,6 +24,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rxzsu/discordgo/v2/ratelimit"
@@ -140,15 +141,8 @@ type RESTRequestMetrics struct {
 	Error error
 }
 
-// newRequestConfig returns a new HTTP request configuration based on parameters in Session.
-func newRequestConfig(s *Session, req *http.Request) *RequestConfig {
-	return &RequestConfig{
-		ShouldRetryOnRateLimit: s.ShouldRetryOnRateLimit,
-		MaxRestRetries:         s.MaxRestRetries,
-		MaxRateLimitRetries:    10,
-		Client:                 s.Client,
-		Request:                req,
-	}
+var requestConfigPool = sync.Pool{
+	New: func() any { return new(RequestConfig) },
 }
 
 // RequestOption is a function which mutates request configuration.
@@ -328,23 +322,38 @@ func (s *Session) requestWithBucket(method, urlStr, contentType string, b []byte
 		return
 	}
 
-	// Not used on initial login..
-	// TODO: Verify if a login, otherwise complain about no-token
+	// Pack fixed header values into a single slice (using 3-index slicing so
+	// Header.Add cannot alias neighboring slots) to avoid 2-3 separate
+	// []string allocations on every request.
+	var hdrVals [3]string
+	nHdr := 0
 	if s.Token != "" {
-		req.Header[canonAuthorization] = []string{s.Token}
+		hdrVals[nHdr] = s.Token
+		req.Header[canonAuthorization] = hdrVals[nHdr : nHdr+1 : nHdr+1]
+		nHdr++
 	}
 
 	// Discord's API returns a 400 Bad Request is Content-Type is set, but the
 	// request body is empty.
 	if b != nil {
-		req.Header[canonContentType] = []string{contentType}
+		hdrVals[nHdr] = contentType
+		req.Header[canonContentType] = hdrVals[nHdr : nHdr+1 : nHdr+1]
+		nHdr++
 	}
 
 	// TODO: Make a configurable static variable.
-	req.Header[canonUserAgent] = []string{s.UserAgent}
+	hdrVals[nHdr] = s.UserAgent
+	req.Header[canonUserAgent] = hdrVals[nHdr : nHdr+1 : nHdr+1]
 
-	cfg := newRequestConfig(s, req)
-	cfg.metrics = metrics
+	cfg := requestConfigPool.Get().(*RequestConfig)
+	*cfg = RequestConfig{
+		ShouldRetryOnRateLimit: s.ShouldRetryOnRateLimit,
+		MaxRestRetries:         s.MaxRestRetries,
+		MaxRateLimitRetries:    10,
+		Client:                 s.Client,
+		Request:                req,
+		metrics:                metrics,
+	}
 	for _, opt := range options {
 		opt(cfg)
 	}
@@ -355,6 +364,8 @@ func (s *Session) requestWithBucket(method, urlStr, contentType string, b []byte
 		if cfg.cancel != nil {
 			cfg.cancel()
 		}
+		*cfg = RequestConfig{}
+		requestConfigPool.Put(cfg)
 	}()
 	if !locked {
 		if _, err = s.Ratelimiter.LockBucketObjectContext(cfg.Request.Context(), bucket); err != nil {

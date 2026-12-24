@@ -59,6 +59,18 @@ type eventHandlerInstance struct {
 	eventHandler EventHandler
 }
 
+// publishHandlersLocked stores an immutable snapshot of s.handlers for
+// lock-free reads on the gateway dispatch hot path.
+func (s *Session) publishHandlersLocked() {
+	snap := make(map[string][]*eventHandlerInstance, len(s.handlers))
+	for k, v := range s.handlers {
+		if len(v) > 0 {
+			snap[k] = v
+		}
+	}
+	s.handlersSnapshot.Store(&snap)
+}
+
 // addEventHandler adds an event handler that will be fired anytime
 // the Discord WSAPI matching eventHandler.Type() fires.
 func (s *Session) addEventHandler(eventHandler EventHandler) func() {
@@ -69,11 +81,17 @@ func (s *Session) addEventHandler(eventHandler EventHandler) func() {
 		s.handlers = map[string][]*eventHandlerInstance{}
 	}
 
+	t := eventHandler.Type()
 	ehi := &eventHandlerInstance{eventHandler}
-	s.handlers[eventHandler.Type()] = append(s.handlers[eventHandler.Type()], ehi)
+	old := s.handlers[t]
+	next := make([]*eventHandlerInstance, len(old)+1)
+	copy(next, old)
+	next[len(old)] = ehi
+	s.handlers[t] = next
+	s.publishHandlersLocked()
 
 	return func() {
-		s.removeEventHandlerInstance(eventHandler.Type(), ehi)
+		s.removeEventHandlerInstance(t, ehi)
 	}
 }
 
@@ -87,12 +105,14 @@ func (s *Session) addEventHandlerOnce(eventHandler EventHandler) func() {
 	if s.onceHandlers == nil {
 		s.onceHandlers = map[string][]*eventHandlerInstance{}
 	}
+	t := eventHandler.Type()
 	ehi := &eventHandlerInstance{eventHandler}
-	s.onceHandlers[eventHandler.Type()] = append(s.onceHandlers[eventHandler.Type()], ehi)
+	s.onceHandlers[t] = append(s.onceHandlers[t], ehi)
+	s.onceCount.Add(1)
 	s.onceMu.Unlock()
 
 	return func() {
-		s.removeEventHandlerInstance(eventHandler.Type(), ehi)
+		s.removeEventHandlerInstance(t, ehi)
 	}
 }
 
@@ -152,7 +172,16 @@ func (s *Session) removeEventHandlerInstance(t string, ehi *eventHandlerInstance
 	handlers := s.handlers[t]
 	for i := range handlers {
 		if handlers[i] == ehi {
-			s.handlers[t] = append(handlers[:i], handlers[i+1:]...)
+			next := make([]*eventHandlerInstance, 0, len(handlers)-1)
+			next = append(next, handlers[:i]...)
+			next = append(next, handlers[i+1:]...)
+			if len(next) == 0 {
+				delete(s.handlers, t)
+			} else {
+				s.handlers[t] = next
+			}
+			s.publishHandlersLocked()
+			break
 		}
 	}
 
@@ -162,6 +191,8 @@ func (s *Session) removeEventHandlerInstance(t string, ehi *eventHandlerInstance
 	for i := range onceHandlers {
 		if onceHandlers[i] == ehi {
 			s.onceHandlers[t] = append(onceHandlers[:i], onceHandlers[i+1:]...)
+			s.onceCount.Add(-1)
+			break
 		}
 	}
 	s.onceMu.Unlock()
@@ -171,12 +202,15 @@ func (s *Session) removeEventHandlerInstance(t string, ehi *eventHandlerInstance
 // type. The dispatch cost of an event with no listeners is not zero
 // (onInterface + handle chain), so the gateway hot path can skip it.
 func (s *Session) hasHandlers(t string) bool {
-	s.handlersMu.RLock()
-	if len(s.handlers[t]) > 0 {
-		s.handlersMu.RUnlock()
-		return true
+	if snap := s.handlersSnapshot.Load(); snap != nil {
+		if len((*snap)[t]) > 0 {
+			return true
+		}
 	}
-	s.handlersMu.RUnlock()
+	// Fast path: skip onceMu entirely when no once-handlers exist.
+	if s.onceCount.Load() == 0 {
+		return false
+	}
 	// Once-only handlers live in onceHandlers and would otherwise be
 	// silently skipped by the raw-dispatch fast path.
 	s.onceMu.Lock()
@@ -194,9 +228,10 @@ const dispatchQueueSize = 1024
 func (s *Session) startDispatchWorkers() {
 	s.handlersMu.Lock()
 	defer s.handlersMu.Unlock()
-	s.dispatchJobs = make(chan func(), dispatchQueueSize)
-	s.dispatchStop = make(chan struct{})
-	jobs, stop := s.dispatchJobs, s.dispatchStop
+	jobs := make(chan func(), dispatchQueueSize)
+	stop := make(chan struct{})
+	s.dispatchJobs.Store(&jobs)
+	s.dispatchStop = stop
 	for i := 0; i < s.DispatchWorkers; i++ {
 		go func() {
 			for {
@@ -218,36 +253,44 @@ func (s *Session) stopDispatchWorkers() {
 	if s.dispatchStop != nil {
 		close(s.dispatchStop)
 	}
-	s.dispatchJobs = nil
+	s.dispatchJobs.Store(nil)
 	s.dispatchStop = nil
 }
 
 // submitDispatch runs f on the worker pool, falling back to a goroutine
 // when the queue is full so that events are never dropped.
 func (s *Session) submitDispatch(f func()) {
+	jp := s.dispatchJobs.Load()
+	if jp == nil {
+		go f()
+		return
+	}
 	select {
-	case s.dispatchJobs <- f:
+	case *jp <- f:
 	default:
 		go f()
 	}
 }
 
-// Handles calling permanent and once handlers for an event type.
-// handle dispatches one event to its handlers. It must be called with
-// handlersMu (at least) RLock held by the caller; taking the read lock
-// again here would deadlock against a concurrent AddHandler* writer
-// (Go RWMutex writers block new readers, including the nested one).
+// handle dispatches one event to its permanent and once-only handlers
+// using the immutable handlers snapshot (lock-free for permanent handlers).
 func (s *Session) handle(t string, i interface{}) {
-	pool := s.dispatchJobs != nil
+	s.handleWithSnapshot(s.handlersSnapshot.Load(), t, i)
+}
 
-	run := func(eh *eventHandlerInstance) func() {
-		return func() { eh.eventHandler.Handle(s, i) }
+func (s *Session) handleWithSnapshot(snap *map[string][]*eventHandlerInstance, t string, i interface{}) {
+	pool := s.dispatchJobs.Load() != nil
+
+	var permanent []*eventHandlerInstance
+	if snap != nil {
+		permanent = (*snap)[t]
 	}
 
-	for _, eh := range s.handlers[t] {
+	for _, eh := range permanent {
 		switch {
 		case pool:
-			s.submitDispatch(run(eh))
+			eh := eh
+			s.submitDispatch(func() { eh.eventHandler.Handle(s, i) })
 		case s.SyncEvents:
 			eh.eventHandler.Handle(s, i)
 		default:
@@ -255,21 +298,26 @@ func (s *Session) handle(t string, i interface{}) {
 		}
 	}
 
-	// Drain once-handlers exclusively: handleEvent only holds
-	// handlersMu.RLock (shared), so two concurrent events of the same
-	// type could both pass the len check and mutate the map (fatal
-	// concurrent map write) and double-fire the handler.
+	// Fast path: skip onceMu entirely when no once-handlers are registered.
+	if s.onceCount.Load() == 0 {
+		return
+	}
+
+	// Drain once-handlers exclusively so concurrent events of the same type
+	// cannot double-fire or mutate the map concurrently.
 	s.onceMu.Lock()
 	onceList := s.onceHandlers[t]
-	if onceList != nil {
+	if len(onceList) > 0 {
 		s.onceHandlers[t] = nil
+		s.onceCount.Add(-int64(len(onceList)))
 	}
 	s.onceMu.Unlock()
 
 	for _, eh := range onceList {
 		switch {
 		case pool:
-			s.submitDispatch(run(eh))
+			eh := eh
+			s.submitDispatch(func() { eh.eventHandler.Handle(s, i) })
 		case s.SyncEvents:
 			eh.eventHandler.Handle(s, i)
 		default:
@@ -285,17 +333,16 @@ func (s *Session) HandleEvent(t string, i interface{}) {
 }
 
 func (s *Session) handleEvent(t string, i interface{}) {
-	s.handlersMu.RLock()
-	defer s.handlersMu.RUnlock()
-
 	// All events are dispatched internally first.
 	s.onInterface(i)
 
+	snap := s.handlersSnapshot.Load()
+
 	// Then they are dispatched to anyone handling interface{} events.
-	s.handle(interfaceEventType, i)
+	s.handleWithSnapshot(snap, interfaceEventType, i)
 
 	// Finally they are dispatched to any typed handlers.
-	s.handle(t, i)
+	s.handleWithSnapshot(snap, t, i)
 }
 
 // setGuildIds will set the GuildID on all the members of a guild.
@@ -332,7 +379,7 @@ func (s *Session) onInterface(i interface{}) {
 		go s.onVoiceStateUpdate(t)
 	}
 	err := s.State.OnInterface(s, i)
-	if err != nil {
+	if err != nil && s.LogLevel >= LogDebug {
 		s.log(LogDebug, "error dispatching internal event, %s", err)
 	}
 }

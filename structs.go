@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rxzsu/discordgo/v2/ratelimit"
@@ -132,17 +133,19 @@ type Session struct {
 	Ratelimiter *RateLimiter
 
 	// Event handlers
-	handlersMu   sync.RWMutex
-	handlers     map[string][]*eventHandlerInstance
-	onceHandlers map[string][]*eventHandlerInstance
+	handlersMu       sync.RWMutex
+	handlers         map[string][]*eventHandlerInstance
+	handlersSnapshot atomic.Pointer[map[string][]*eventHandlerInstance]
+	onceHandlers     map[string][]*eventHandlerInstance
+	onceCount        atomic.Int64
 
 	// onceMu exclusively guards mutations of onceHandlers: the drain in
-	// handle() runs while handleEvent holds only handlersMu (RLock,
-	// shared), so map writes there must not use handlersMu.
+	// handle() runs without holding handlersMu, so map writes there must
+	// not use handlersMu.
 	onceMu sync.Mutex
 
 	// dispatch worker pool (active only when DispatchWorkers > 0)
-	dispatchJobs chan func()
+	dispatchJobs atomic.Pointer[chan func()]
 	dispatchStop chan struct{}
 
 	// reusable zlib decompressor for compressed gateway frames; used by
